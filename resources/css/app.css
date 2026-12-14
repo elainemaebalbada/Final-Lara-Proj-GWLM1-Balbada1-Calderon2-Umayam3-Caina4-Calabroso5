@@ -1,3 +1,155 @@
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/inter/700.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+    html {
+        @apply scroll-smooth;
+    }
+
+    body {
+        @apply font-sans antialiased bg-slate-50 text-slate-800;
+    }
+
+    [x-cloak] {
+        display: none !important;
+    }
+
+    :focus-visible {
+        @apply outline-none ring-2 ring-aquora-600 ring-offset-2;
+    }
+}
+
+@layer components {
+    .aq-card {
+        @apply rounded-xl border border-slate-200 bg-white shadow-card;
+    }
+
+    .aq-page-title {
+        @apply text-2xl font-bold tracking-tight text-slate-900;
+    }
+
+    .aq-page-description {
+        @apply mt-1 text-sm text-slate-500;
+    }
+
+    .aq-section-title {
+        @apply text-lg font-semibold text-slate-900;
+    }
+
+    .aq-label {
+        @apply block text-sm font-medium text-slate-700;
+    }
+
+    .aq-input {
+        @apply block w-full rounded-lg border-slate-300
+               bg-white text-sm text-slate-900 shadow-sm
+               placeholder:text-slate-400
+               focus:border-aquora-600 focus:ring-aquora-600;
+    }
+
+    .aq-button-primary {
+        @apply inline-flex items-center justify-center gap-2
+               rounded-lg bg-aquora-700 px-4 py-2.5
+               text-sm font-semibold text-white
+               transition-colors hover:bg-aquora-800
+               disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .aq-button-secondary {
+        @apply inline-flex items-center justify-center gap-2
+               rounded-lg border border-slate-300 bg-white
+               px-4 py-2.5 text-sm font-medium text-slate-700
+               transition-colors hover:bg-slate-50
+               disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .aq-button-danger {
+        @apply inline-flex items-center justify-center gap-2
+               rounded-lg bg-red-700 px-4 py-2.5
+               text-sm font-semibold text-white
+               transition-colors hover:bg-red-800
+               disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .aq-table-wrapper {
+        @apply overflow-x-auto rounded-xl border
+               border-slate-200 bg-white;
+    }
+
+    .aq-table {
+        @apply w-full text-left text-sm;
+    }
+
+    .aq-table th {
+        @apply whitespace-nowrap border-b border-slate-200
+               bg-slate-50 px-4 py-3 font-semibold text-slate-600;
+    }
+
+    .aq-table td {
+        @apply border-b border-slate-100 px-4 py-3
+               align-middle text-slate-700;
+    }
+
+    .aq-table tbody tr:hover {
+        @apply bg-slate-50;
+    }
+
+    .aq-badge {
+        @apply inline-flex items-center rounded-full
+               px-2.5 py-1 text-xs font-medium;
+    }
+
+    .aq-badge-success {
+        @apply bg-emerald-100 text-emerald-800;
+    }
+
+    .aq-badge-warning {
+        @apply bg-amber-100 text-amber-800;
+    }
+
+    .aq-badge-danger {
+        @apply bg-red-100 text-red-800;
+    }
+
+    .aq-badge-neutral {
+        @apply bg-slate-100 text-slate-700;
+    }
+
+    .aq-badge-info {
+        @apply bg-blue-100 text-blue-800;
+    }
+}
+
+@media print {
+    .no-print,
+    [data-print-hidden] {
+        display: none !important;
+    }
+
+    body {
+        background: white !important;
+        color: black !important;
+    }
+
+    .aq-card {
+        box-shadow: none !important;
+    }
+
+    .aq-table-wrapper {
+        overflow: visible !important;
+    }
+
+    thead {
+        display: table-header-group;
+    }
+
+    tr {
+        break-inside: avoid;
+    }
+}
