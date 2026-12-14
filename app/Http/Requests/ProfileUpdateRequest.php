@@ -2,30 +2,36 @@
 
 namespace App\Http\Requests;
 
-use App\Models\User;
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class ProfileUpdateRequest extends FormRequest
 {
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
+    public function authorize(): bool
+    {
+        return $this->user() !== null
+            && $this->user()->isActive();
+    }
+
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:255'],
-            'email' => [
-                'required',
-                'string',
-                'lowercase',
-                'email',
-                'max:255',
-                Rule::unique(User::class)->ignore($this->user()->id),
-            ],
+            'first_name' => ['required', 'string', 'max:100'],
+            'middle_name' => ['nullable', 'string', 'max:100'],
+            'last_name' => ['required', 'string', 'max:100'],
+            'contact_number' => ['nullable', 'string', 'max:20'],
+
+            'id' => ['prohibited'],
+            'name' => ['prohibited'],
+            'employee_number' => ['prohibited'],
+            'email' => ['prohibited'],
+            'role' => ['prohibited'],
+            'designation' => ['prohibited'],
+            'status' => ['prohibited'],
+            'password' => ['prohibited'],
+            'must_change_password' => ['prohibited'],
+            'last_login_at' => ['prohibited'],
+            'email_verified_at' => ['prohibited'],
+            'remember_token' => ['prohibited'],
         ];
     }
 }
