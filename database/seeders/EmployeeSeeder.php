@@ -94,7 +94,7 @@ class EmployeeSeeder extends Seeder
                     'email' => $email,
                     'contact_number' => null,
 
-                    'password' => Hash::make('AquoraDemo@2026'),
+                    'password' => Hash::make('AquoraDemo@'.substr($employeeNumber, -4)),
 
                     'role' => $designation === null
                         ? UserRole::ADMIN

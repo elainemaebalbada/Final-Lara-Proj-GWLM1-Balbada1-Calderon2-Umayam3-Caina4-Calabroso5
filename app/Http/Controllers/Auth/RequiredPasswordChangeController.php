@@ -7,6 +7,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password as PasswordBroker;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
@@ -49,6 +50,8 @@ class RequiredPasswordChangeController extends Controller
                 'must_change_password' => false,
                 'remember_token' => Str::random(60),
             ])->save();
+
+            PasswordBroker::deleteToken($user);
 
             if (config('session.driver') === 'database') {
                 DB::connection(config('session.connection'))

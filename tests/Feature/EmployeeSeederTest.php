@@ -86,13 +86,13 @@ class EmployeeSeederTest extends TestCase
 
             $this->assertTrue(
                 Hash::check(
-                    'AquoraDemo@2026',
+                    'AquoraDemo@'.substr($employee->employee_number, -4),
                     $employee->password
                 )
             );
 
             $this->assertNotSame(
-                'AquoraDemo@2026',
+                'AquoraDemo@'.substr($employee->employee_number, -4),
                 $employee->password
             );
 
@@ -259,7 +259,7 @@ class EmployeeSeederTest extends TestCase
 
         $this->post(route('login'), [
             'email' => 'admin@aquora.test',
-            'password' => 'AquoraDemo@2026',
+            'password' => 'AquoraDemo@0001',
         ])->assertRedirect(
             route('password.change.required')
         );
@@ -270,5 +270,26 @@ class EmployeeSeederTest extends TestCase
             ->assertRedirect(
                 route('password.change.required')
             );
+    }
+
+    public function test_demo_employees_have_distinct_initial_passwords(): void
+    {
+        $this->seed(EmployeeSeeder::class);
+
+        $employees = User::all();
+
+        foreach ($employees as $employee) {
+            foreach ($employees as $otherEmployee) {
+                $candidate = 'AquoraDemo@'.substr(
+                    $otherEmployee->employee_number,
+                    -4
+                );
+
+                $this->assertSame(
+                    $employee->id === $otherEmployee->id,
+                    Hash::check($candidate, $employee->password)
+                );
+            }
+        }
     }
 }
