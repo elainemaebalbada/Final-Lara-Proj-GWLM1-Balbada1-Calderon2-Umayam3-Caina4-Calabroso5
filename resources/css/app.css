@@ -1,3 +1,480 @@
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/inter/700.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+    html {
+        @apply scroll-smooth;
+    }
+
+    body {
+        @apply font-sans antialiased bg-slate-50 text-slate-800;
+    }
+
+    [x-cloak] {
+        display: none !important;
+    }
+
+    :focus-visible {
+        @apply outline-none ring-2 ring-aquora-600 ring-offset-2;
+    }
+}
+
+@layer components {
+    .aq-card {
+        @apply rounded-xl border border-slate-200 bg-white shadow-card;
+    }
+
+    .aq-page-title {
+        @apply text-2xl font-bold tracking-tight text-slate-900;
+    }
+
+    .aq-page-description {
+        @apply mt-1 text-sm text-slate-500;
+    }
+
+    .aq-section-title {
+        @apply text-lg font-semibold text-slate-900;
+    }
+
+    .aq-label {
+        @apply block text-sm font-medium text-slate-700;
+    }
+
+    .aq-input {
+        @apply block w-full rounded-lg border-slate-300
+               bg-white text-sm text-slate-900 shadow-sm
+               placeholder:text-slate-400
+               focus:border-aquora-600 focus:ring-aquora-600;
+    }
+
+    .aq-button-primary {
+        @apply inline-flex items-center justify-center gap-2
+               rounded-lg bg-aquora-700 px-4 py-2.5
+               text-sm font-semibold text-white
+               transition-colors hover:bg-aquora-800
+               disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .aq-button-secondary {
+        @apply inline-flex items-center justify-center gap-2
+               rounded-lg border border-slate-300 bg-white
+               px-4 py-2.5 text-sm font-medium text-slate-700
+               transition-colors hover:bg-slate-50
+               disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .aq-button-danger {
+        @apply inline-flex items-center justify-center gap-2
+               rounded-lg bg-red-700 px-4 py-2.5
+               text-sm font-semibold text-white
+               transition-colors hover:bg-red-800
+               disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .aq-table-wrapper {
+        @apply overflow-x-auto rounded-xl border
+               border-slate-200 bg-white;
+    }
+
+    .aq-table {
+        @apply w-full text-left text-sm;
+    }
+
+    .aq-table th {
+        @apply whitespace-nowrap border-b border-slate-200
+               bg-slate-50 px-4 py-3 font-semibold text-slate-600;
+    }
+
+    .aq-table td {
+        @apply border-b border-slate-100 px-4 py-3
+               align-middle text-slate-700;
+    }
+
+    .aq-table tbody tr:hover {
+        @apply bg-slate-50;
+    }
+
+    .aq-badge {
+        @apply inline-flex items-center rounded-full
+               px-2.5 py-1 text-xs font-medium;
+    }
+
+    .aq-badge-success {
+        @apply bg-emerald-100 text-emerald-800;
+    }
+
+    .aq-badge-warning {
+        @apply bg-amber-100 text-amber-800;
+    }
+
+    .aq-badge-danger {
+        @apply bg-red-100 text-red-800;
+    }
+
+    .aq-badge-neutral {
+        @apply bg-slate-100 text-slate-700;
+    }
+
+    .aq-badge-info {
+        @apply bg-blue-100 text-blue-800;
+    }
+}
+
+@media print {
+    .no-print,
+    [data-print-hidden] {
+        display: none !important;
+    }
+
+    body {
+        background: white !important;
+        color: black !important;
+    }
+
+    .aq-card {
+        box-shadow: none !important;
+    }
+
+    .aq-table-wrapper {
+        overflow: visible !important;
+    }
+
+    thead {
+        display: table-header-group;
+    }
+
+    tr {
+        break-inside: avoid;
+    }
+}
+
+/* AQUORA authentication glass effect */
+
+.aq-auth-background {
+    background:
+        radial-gradient(
+            ellipse at 30% 35%,
+            rgba(153, 246, 228, 0.15),
+            transparent 50%
+        ),
+        radial-gradient(
+            ellipse at 85% 80%,
+            rgba(94, 234, 212, 0.08),
+            transparent 45%
+        ),
+        #fcfdfd;
+}
+
+.aq-auth-glass {
+    background: rgba(255, 255, 255, 0.65);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(19, 78, 74, 0.12);
+    border-radius: 16px;
+    box-shadow:
+        0 8px 32px rgba(19, 78, 74, 0.06),
+        inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.aq-auth-glass .aq-input {
+    background: rgba(255, 255, 255, 0.9);
+    border-color: #d5dfdf;
+}
+
+.aq-auth-glass .aq-input:focus {
+    background: #ffffff;
+    border-color: #0d9488;
+}
+
+.aq-auth-glass > input[type="hidden"] + div {
+    margin-top: 0;
+}
+
+/* AQUORA DASHBOARD LAYOUT START */
+
+#main-content:has(.aq-dashboard) {
+    container-type: inline-size;
+    padding-top: 16px;
+    padding-bottom: 24px;
+}
+
+.aq-dashboard {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 16px;
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    margin: 0;
+    padding: 0;
+}
+
+.aq-dashboard > * {
+    flex: none;
+    min-width: 0;
+    margin: 0;
+}
+
+.aq-dashboard-summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: auto;
+    align-items: stretch;
+    gap: 14px;
+    width: 100%;
+}
+
+.aq-dashboard-summary > * {
+    min-width: 0;
+}
+
+.aq-dashboard-panels {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 16px;
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+}
+
+.aq-dashboard-panels > section {
+    position: relative;
+    min-width: 0;
+    width: auto;
+    height: auto;
+    margin: 0;
+}
+
+.aq-dashboard-panels > section:first-child {
+    flex: 1.65 1 0%;
+}
+
+.aq-dashboard-panels > section:last-child {
+    flex: 1 1 0%;
+}
+
+.aq-distribution-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+}
+
+@container (max-width: 900px) {
+    .aq-dashboard-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .aq-dashboard-panels {
+        flex-direction: column;
+    }
+
+    .aq-dashboard-panels > section:first-child,
+    .aq-dashboard-panels > section:last-child {
+        flex: none;
+        width: 100%;
+    }
+}
+
+@container (max-width: 480px) {
+    .aq-dashboard-summary {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .aq-distribution-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* AQUORA DASHBOARD LAYOUT END */
+
+/* AQUORA PROFILE START */
+
+.aq-profile {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-width: 0;
+    container-type: inline-size;
+}
+
+.aq-profile-banner {
+    position: relative;
+    overflow: hidden;
+    padding: 26px;
+    border-radius: 14px;
+    color: white;
+    background: linear-gradient(
+        115deg,
+        #134e4a 0%,
+        #115e59 65%,
+        #0f766e 100%
+    );
+    box-shadow: 0 6px 20px rgba(19, 78, 74, 0.09);
+}
+
+.aq-profile-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 78px;
+    height: 78px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    background: rgba(255, 255, 255, 0.13);
+    backdrop-filter: blur(12px);
+    color: #ffffff;
+    font-size: 26px;
+    font-weight: 700;
+}
+
+.aq-profile-decoration,
+.aq-profile-decoration-small {
+    position: absolute;
+    pointer-events: none;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.025);
+}
+
+.aq-profile-decoration {
+    width: 340px;
+    height: 340px;
+    right: -80px;
+    top: -155px;
+}
+
+.aq-profile-decoration-small {
+    width: 230px;
+    height: 230px;
+    right: 100px;
+    bottom: -175px;
+}
+
+.aq-profile-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 18px;
+}
+
+.aq-profile-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 22px;
+    border: 1px solid rgba(203, 213, 225, 0.75);
+    border-radius: 14px;
+    background: linear-gradient(
+        145deg,
+        rgba(255, 255, 255, 0.97),
+        rgba(240, 253, 250, 0.68)
+    );
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow:
+        0 4px 18px rgba(15, 23, 42, 0.045),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.aq-profile-card-heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 18px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid rgba(203, 213, 225, 0.65);
+}
+
+.aq-profile-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 42px;
+    height: 42px;
+    border-radius: 11px;
+    background: rgba(204, 251, 241, 0.8);
+    color: #0f766e;
+    border: 1px solid rgba(153, 246, 228, 0.65);
+}
+
+.aq-profile-form {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
+}
+
+.aq-profile-form input {
+    min-height: 43px;
+    background-color: rgba(255, 255, 255, 0.85);
+}
+
+.aq-profile-assigned {
+    padding: 16px;
+    border: 1px solid rgba(153, 246, 228, 0.55);
+    border-radius: 11px;
+    background: rgba(240, 253, 250, 0.85);
+}
+
+.aq-profile-actions {
+    margin-top: auto;
+    padding-top: 4px;
+}
+
+.aq-profile-actions button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+@container (max-width: 760px) {
+    .aq-profile-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 640px) {
+    .aq-profile {
+        gap: 14px;
+    }
+
+    .aq-profile-grid {
+        gap: 14px;
+    }
+
+    .aq-profile-card {
+        padding: 17px;
+    }
+
+    .aq-profile-banner {
+        padding: 20px;
+    }
+
+    .aq-profile-avatar {
+        width: 60px;
+        height: 60px;
+        font-size: 21px;
+    }
+}
+
+/* AQUORA PROFILE END */

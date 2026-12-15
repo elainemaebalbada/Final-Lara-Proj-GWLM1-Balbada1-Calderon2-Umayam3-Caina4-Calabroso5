@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\UserRole;
+use App\Enums\StaffDesignation;
+use App\Enums\UserStatus;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -13,37 +15,88 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var list<string>
-     */
     protected $fillable = [
         'name',
+        'employee_number',
+        'first_name',
+        'middle_name',
+        'last_name',
         'email',
+        'contact_number',
         'password',
     ];
 
-    /**
-     * The attributes that should be hidden for serialization.
-     *
-     * @var list<string>
-     */
     protected $hidden = [
         'password',
         'remember_token',
     ];
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
+            'last_login_at' => 'datetime',
             'password' => 'hashed',
+            'role' => UserRole::class,
+            'designation' => StaffDesignation::class,
+            'status' => UserStatus::class,
+            'must_change_password' => 'boolean',
         ];
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->role === UserRole::ADMIN;
+    }
+
+    public function isStaff(): bool
+    {
+        return $this->role === UserRole::STAFF;
+    }
+
+    public function isCollector(): bool
+    {
+        return $this->isStaff()
+            && $this->designation === StaffDesignation::COLLECTOR;
+    }
+
+    public function isTreasurer(): bool
+    {
+        return $this->isStaff()
+            && $this->designation === StaffDesignation::TREASURER;
+    }
+
+    public function isMeterReader(): bool
+    {
+        return $this->isStaff()
+            && $this->designation === StaffDesignation::METER_READER;
+    }
+
+    public function isActive(): bool
+    {
+        return $this->status === UserStatus::ACTIVE;
+    }
+
+    public function requiresPasswordChange(): bool
+    {
+        return $this->must_change_password === true;
+    }
+
+    public function getFullNameAttribute(): string
+    {
+        return implode(' ', array_filter([
+            $this->first_name,
+            $this->middle_name,
+            $this->last_name,
+        ])) ?: $this->name;
+    }
+
+    public function getRoleLabelAttribute(): string
+    {
+        if ($this->isAdmin()) {
+            return 'Administrator';
+        }
+
+        return $this->designation?->label() ?? 'Staff';
     }
 }

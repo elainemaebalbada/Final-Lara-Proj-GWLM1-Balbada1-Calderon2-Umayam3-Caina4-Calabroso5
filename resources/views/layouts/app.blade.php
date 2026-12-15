@@ -1,36 +1,60 @@
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
-    <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta name="csrf-token" content="{{ csrf_token() }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
 
-        <title>{{ config('app.name', 'Laravel') }}</title>
+    <title>{{ config('app.name', 'AQUORA') }} | Workspace</title>
 
-        <!-- Fonts -->
-        <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" />
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @stack('styles')
+</head>
 
-        <!-- Scripts -->
-        @vite(['resources/css/app.css', 'resources/js/app.js'])
-    </head>
-    <body class="font-sans antialiased">
-        <div class="min-h-screen bg-gray-100">
+<body class="font-sans antialiased">
+    <div x-data="{ sidebarOpen: false, sidebarCollapsed: false }"
+         @keydown.escape.window="sidebarOpen = false"
+         class="min-h-screen bg-slate-50">
+
+        <div
+            x-show="sidebarOpen"
+            x-cloak
+            x-transition.opacity
+            @click="sidebarOpen = false"
+            class="fixed inset-0 z-40 bg-slate-900/50 lg:hidden no-print"
+            aria-hidden="true"
+        ></div>
+
+        @include('layouts.sidebar')
+
+        <div :class="sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'" class="flex min-h-screen min-w-0 flex-col pt-[65px] transition-all duration-200 print:!pl-0 print:!pt-0">
+
             @include('layouts.navigation')
 
-            <!-- Page Heading -->
-            @isset($header)
-                <header class="bg-white shadow">
-                    <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
+            <main id="main-content"
+                  class="mx-auto w-full max-w-screen-2xl flex-1 min-w-0
+                         px-4 pt-4 pb-5 sm:px-6 lg:px-8 print:p-0">
+
+                @isset($header)
+                    <div class="mb-3">
                         {{ $header }}
                     </div>
-                </header>
-            @endisset
+                @endisset
 
-            <!-- Page Content -->
-            <main>
+                <x-flash-message />
+
                 {{ $slot }}
+
             </main>
+
+            <footer class="border-t border-slate-200 px-6 py-4
+                           text-center text-xs text-slate-500 no-print">
+                &copy; {{ date('Y') }} AQUORA.
+                Community Water Billing and Management System.
+            </footer>
         </div>
-    </body>
+    </div>
+
+    @stack('scripts')
+</body>
 </html>
