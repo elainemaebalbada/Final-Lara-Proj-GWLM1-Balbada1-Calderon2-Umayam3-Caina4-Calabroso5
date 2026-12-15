@@ -11,104 +11,126 @@
 </head>
 
 <body class="font-sans antialiased">
-    <div class="min-h-screen lg:grid lg:grid-cols-2">
 
-        <aside class="relative hidden min-h-screen flex-col justify-between
-                      overflow-hidden bg-aquora-900 p-12 text-white lg:flex">
+    <div class="min-h-screen lg:grid"
+         style="grid-template-columns: 45% 55%;">
+
+        <!-- Branding panel -->
+        <aside class="relative isolate hidden min-h-screen
+                      flex-col justify-center overflow-hidden
+                      bg-aquora-900 px-12 py-16 text-white
+                      lg:flex xl:px-[76px]"
+               style="background:
+                   radial-gradient(ellipse at 0% 0%,
+                       rgba(45, 212, 191, 0.10) 0%,
+                       transparent 55%),
+                   radial-gradient(ellipse at 100% 100%,
+                       rgba(20, 184, 166, 0.16) 0%,
+                       transparent 60%),
+                   linear-gradient(135deg,
+                       #164E49 0%,
+                       #103D3A 48%,
+                       #115E59 100%);">
+
+            <!-- Decorative circles -->
+            <div aria-hidden="true"
+                 class="pointer-events-none absolute
+                        top-1/2 -right-[540px]
+                        h-[780px] w-[780px]
+                        -translate-y-1/2 rounded-full
+                        border border-white/[0.08]">
+            </div>
 
             <div aria-hidden="true"
-                 class="absolute -bottom-40 -right-40 h-[520px] w-[520px]
-                        rounded-full border border-aquora-700">
+                 class="pointer-events-none absolute
+                        top-1/2 -right-[460px]
+                        h-[620px] w-[620px]
+                        -translate-y-1/2 rounded-full
+                        border border-white/[0.08]">
             </div>
 
-            <div aria-hidden="true"
-                 class="absolute -bottom-24 -right-24 h-96 w-96
-                        rounded-full border border-aquora-700 bg-aquora-800/40">
-            </div>
+            <!-- Main branding content -->
+            <div class="relative z-10 w-full max-w-xl">
 
-            <div class="relative z-10">
-                <a href="{{ url('/') }}"
-                   class="inline-flex items-center gap-3">
-
-                    <x-application-logo
-                        class="h-12 w-12 text-aquora-300" />
-
-                    <span class="text-3xl font-bold tracking-wider">
-                        AQUORA
-                    </span>
-                </a>
-
-                <p class="mt-3 text-sm text-aquora-200">
-                    Community Water Billing and Management System
-                </p>
-            </div>
-
-            <div class="relative z-10 max-w-lg">
-                <p class="mb-5 text-xs font-semibold uppercase
-                          tracking-widest text-aquora-300">
-                    Connected water services
+                <p class="mb-7 text-xs font-semibold uppercase
+                          tracking-[0.18em] text-aquora-300">
+                    Smarter water management
                 </p>
 
-                <h1 class="text-5xl font-bold leading-tight tracking-tight">
+                <h1 class="text-[clamp(2.25rem,3.8vw,4rem)]
+                           font-bold leading-[1.12]
+                           tracking-[-0.045em]">
+
                     Every drop<br>
-                    accounted for.
+
+                    <span class="text-aquora-300">
+                        accounted for.
+                    </span>
+
                 </h1>
 
-                <p class="mt-6 max-w-md text-base leading-relaxed
-                          text-aquora-100">
-                    A centralized workspace for managing water connections,
-                    meter readings, billing, collections and community
-                    water services.
+                <p class="mt-8 max-w-md text-base
+                          leading-[1.85] text-aquora-100">
+
+                    Simplifying water billing and management
+                    for better community services.
+
                 </p>
 
-                <div class="mt-8 inline-flex items-center gap-2 rounded-full
-                            border border-aquora-700 px-4 py-2
-                            text-sm text-aquora-100">
-
-                    <span class="h-2 w-2 rounded-full bg-aquora-300"></span>
-                    Internal employee workspace
-                </div>
             </div>
 
-            <footer class="relative z-10 text-xs text-aquora-200">
-                &copy; {{ date('Y') }} AQUORA.
-                Community Water Billing and Management System.
+            <!-- Branding footer -->
+            <footer class="absolute bottom-12 left-12 right-12
+                           z-10 text-xs leading-relaxed
+                           text-aquora-200 xl:left-[76px]">
+
+                &copy; {{ date('Y') }} AQUORA. Smarter systems. Better communities.
+
             </footer>
+
         </aside>
 
-        <main class="flex min-h-screen flex-col items-center
-                     justify-center bg-slate-50 px-6 py-12 sm:px-12">
+        <!-- Authentication panel -->
+        <main class="flex min-h-screen min-w-0 flex-col
+                     items-center justify-center
+                     aq-auth-background px-6 py-12 sm:px-12">
 
-            <div class="w-full max-w-md">
+            <!-- Width restriction applies ONLY here -->
+            <div class="mx-auto w-full"
+                 style="max-width: 460px;">
 
-                <div class="mb-10 lg:hidden">
+                <!-- AQUORA logo -->
+                <div class="mb-8 flex justify-center">
+
                     <a href="{{ url('/') }}"
-                       class="inline-flex items-center gap-3">
+                       class="inline-flex items-center justify-center">
 
-                        <x-application-logo
-                            class="h-10 w-10 text-aquora-700" />
+                        <img
+                            src="{{ asset('images/aquora-logo-dark.png') }}"
+                            alt="AQUORA"
+                            class="h-auto w-48 object-contain"
+                        >
 
-                        <span class="text-2xl font-bold
-                                     tracking-wider text-aquora-900">
-                            AQUORA
-                        </span>
                     </a>
 
-                    <p class="mt-2 text-xs text-slate-500">
-                        Community Water Billing and Management System
-                    </p>
                 </div>
 
+                <!-- Authentication content -->
                 {{ $slot }}
 
-                <footer class="mt-10 border-t border-slate-200
-                               pt-5 text-center text-xs text-slate-500">
-                    Authorized employees only.
-                    Contact your administrator for account assistance.
+                <!-- Employee notice -->
+                <footer class="mt-10 text-center text-xs
+                               leading-relaxed text-slate-500">
+
+                    For authorized AQUORA employees only.
+
                 </footer>
 
             </div>
+
         </main>
+
     </div>
+
 </body>
 </html>

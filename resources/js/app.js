@@ -50,19 +50,19 @@ function initializeDashboardCharts() {
                     '#99f6e4',
                 ],
                 borderColor: '#ffffff',
-                borderWidth: 3,
-                hoverOffset: 5,
+                borderWidth: 2,
+                hoverOffset: 3,
             }],
         },
 
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            cutout: '68%',
+            cutout: '74%',
 
             plugins: {
                 legend: {
-                    position: 'bottom',
+                    display: false,
                     labels: {
                         usePointStyle: true,
                         padding: 16,

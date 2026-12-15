@@ -12,7 +12,7 @@
 </head>
 
 <body class="font-sans antialiased">
-    <div x-data="{ sidebarOpen: false }"
+    <div x-data="{ sidebarOpen: false, sidebarCollapsed: false }"
          @keydown.escape.window="sidebarOpen = false"
          class="min-h-screen bg-slate-50">
 
@@ -27,21 +27,21 @@
 
         @include('layouts.sidebar')
 
-        <div class="flex min-h-screen flex-col lg:pl-64 print:pl-0">
+        <div :class="sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'" class="flex min-h-screen min-w-0 flex-col pt-[65px] transition-all duration-200 print:!pl-0 print:!pt-0">
 
             @include('layouts.navigation')
 
             <main id="main-content"
-                  class="mx-auto w-full max-w-screen-2xl flex-1
-                         px-4 py-6 sm:px-6 lg:px-8 print:p-0">
+                  class="mx-auto w-full max-w-screen-2xl flex-1 min-w-0
+                         px-4 pt-4 pb-5 sm:px-6 lg:px-8 print:p-0">
 
                 @isset($header)
-                    <div class="mb-6">
+                    <div class="mb-3">
                         {{ $header }}
                     </div>
                 @endisset
 
-                <x-flash-message class="mb-6" />
+                <x-flash-message />
 
                 {{ $slot }}
 

@@ -1,5 +1,5 @@
 <x-app-layout>
-    <x-slot name="header">
+    <div class="aq-dashboard">
         <x-page-heading
             title="Dashboard"
             :description="'Welcome back, '.$employee->first_name.'.'"
@@ -11,12 +11,10 @@
                 />
             </x-slot>
         </x-page-heading>
-    </x-slot>
 
-    <div class="space-y-6">
 
         <section class="relative overflow-hidden rounded-xl
-                        bg-aquora-900 p-6 text-white sm:p-8">
+                        bg-aquora-900 p-5 text-white sm:px-6 sm:py-5">
 
             <div class="relative z-10">
                 <p class="text-xs font-semibold uppercase
@@ -24,11 +22,11 @@
                     {{ $employee->role_label }} Workspace
                 </p>
 
-                <h2 class="mt-3 text-2xl font-bold">
+                <h2 class="mt-2 text-xl font-bold">
                     Community water services
                 </h2>
 
-                <p class="mt-2 max-w-xl text-sm leading-relaxed
+                <p class="mt-1.5 max-w-xl text-sm leading-relaxed
                           text-aquora-100">
                     @if ($employee->isAdmin())
                         Monitor employee accounts and oversee
@@ -52,22 +50,24 @@
             </div>
         </section>
 
-        <div class="grid grid-cols-1 gap-4
-                    sm:grid-cols-2 xl:grid-cols-4">
+        <div class="aq-dashboard-summary">
 
             @foreach ($statistics as $statistic)
-                <x-stat-card
-                    :label="$statistic['label']"
-                    :value="$statistic['value']"
-                    :description="$statistic['description']"
-                />
-            @endforeach
+    <div class="flex min-w-0">
+        <x-stat-card
+            class="h-full w-full"
+            :label="$statistic['label']"
+            :value="$statistic['value']"
+            :description="$statistic['description']"
+        />
+    </div>
+@endforeach
         </div>
 
-        <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
+        <div class="aq-dashboard-panels">
 
             <x-card
-                class="xl:col-span-2"
+                class="min-w-0 w-full"
                 :title="$employee->isAdmin()
                     ? 'Active Employee Distribution'
                     : 'Operational Overview'"
@@ -77,31 +77,76 @@
             >
                 @if ($employeeDistribution !== null)
                     @if (array_sum($employeeDistribution['values']) > 0)
-                        <div class="relative h-72">
-                            <canvas
-                                id="employee-distribution-chart"
-                                data-labels="{{ json_encode($employeeDistribution['labels']) }}"
-                                data-values="{{ json_encode($employeeDistribution['values']) }}"
-                                role="img"
-                                aria-label="Active employee distribution chart"
-                            ></canvas>
-                        </div>
+                        <div class="aq-distribution-layout">
 
-                        <div class="mt-4 grid grid-cols-2 gap-3
-                                    sm:grid-cols-4">
-                            @foreach ($employeeDistribution['labels'] as $index => $label)
-                                <div class="rounded-lg bg-slate-50 p-3">
-                                    <p class="text-xs text-slate-500">
-                                        {{ $label }}
-                                    </p>
+    <!-- Doughnut chart -->
+    <div class="relative mx-auto h-40 w-full max-w-[180px]">
 
-                                    <p class="mt-1 text-lg font-semibold
-                                              text-aquora-900">
-                                        {{ $employeeDistribution['values'][$index] }}
-                                    </p>
-                                </div>
-                            @endforeach
-                        </div>
+        <canvas
+            id="employee-distribution-chart"
+            data-labels="{{ json_encode($employeeDistribution['labels']) }}"
+            data-values="{{ json_encode($employeeDistribution['values']) }}"
+            role="img"
+            aria-label="Active employee distribution chart"
+        ></canvas>
+
+        <!-- Total employees -->
+        <div class="pointer-events-none absolute inset-0
+                    flex flex-col items-center justify-center">
+
+            <span class="text-2xl font-bold text-aquora-900">
+                {{ array_sum($employeeDistribution['values']) }}
+            </span>
+
+            <span class="text-[10px] font-medium text-slate-500">
+                Employees
+            </span>
+
+        </div>
+
+    </div>
+
+    <!-- Employee statistics -->
+    <div class="space-y-2">
+
+        @php
+            $distributionColors = [
+                'bg-aquora-900',
+                'bg-aquora-600',
+                'bg-aquora-500',
+                'bg-aquora-200',
+            ];
+        @endphp
+
+        @foreach ($employeeDistribution['labels'] as $index => $label)
+
+            <div class="flex items-center justify-between gap-3
+                        rounded-lg border border-slate-100
+                        bg-slate-50 px-3 py-2">
+
+                <div class="flex min-w-0 items-center gap-2.5">
+
+                    <span class="h-2.5 w-2.5 shrink-0 rounded-full
+                                 {{ $distributionColors[$index] ?? 'bg-slate-400' }}">
+                    </span>
+
+                    <span class="text-xs font-medium text-slate-600">
+                        {{ $label }}
+                    </span>
+
+                </div>
+
+                <span class="text-sm font-bold text-aquora-900">
+                    {{ $employeeDistribution['values'][$index] }}
+                </span>
+
+            </div>
+
+        @endforeach
+
+    </div>
+
+</div>
                     @else
                         <x-empty-state
                             title="No active employees"
@@ -117,6 +162,7 @@
             </x-card>
 
             <x-card
+                class="min-w-0 w-full"
                 title="Quick Access"
                 description="Frequently used workspace actions"
             >
@@ -153,13 +199,13 @@
                     ];
                 @endphp
 
-                <div class="space-y-3">
+                <div class="space-y-2">
                     @foreach ($quickLinks as [$label, $routeName])
                         @if (\Illuminate\Support\Facades\Route::has($routeName))
                             <a href="{{ route($routeName) }}"
                                class="flex items-center justify-between
                                       rounded-lg border border-aquora-100
-                                      bg-aquora-50 px-4 py-3 text-sm
+                                      bg-aquora-50 px-3 py-2 text-xs
                                       font-medium text-aquora-800
                                       hover:bg-aquora-100">
 
@@ -170,8 +216,8 @@
                         @else
                             <div aria-disabled="true"
                                  class="flex items-center justify-between
-                                        rounded-lg bg-slate-50 px-4 py-3
-                                        text-sm text-slate-500">
+                                        rounded-lg bg-slate-50 px-3 py-2
+                                        text-xs text-slate-500">
 
                                 {{ $label }}
 
