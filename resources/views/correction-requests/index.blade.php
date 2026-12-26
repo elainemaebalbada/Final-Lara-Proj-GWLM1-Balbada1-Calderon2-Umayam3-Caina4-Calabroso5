@@ -12,14 +12,15 @@
         </div>
 
         {{-- Summary cards --}}
-        <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <div class="grid grid-cols-2 gap-3 xl:grid-cols-5">
             @foreach ([
                 ['Total Requests', $totalRequests, 'All recorded requests'],
                 ['Pending', $pendingRequests, 'Awaiting review'],
                 ['Approved', $approvedRequests, 'Approved requests'],
                 ['Rejected', $rejectedRequests, 'Rejected requests'],
+                ['Executed', $executedRequests, 'Changes applied'],
             ] as [$label, $count, $description])
-                <div class="aq-card p-4">
+                <div class="aq-card p-3 first:col-span-2 sm:p-4 xl:first:col-span-1">
                     <p class="text-xs font-medium text-slate-500">{{ $label }}</p>
                     <p class="mt-1 text-xl font-bold text-aquora-900">
                         {{ number_format($count) }}
@@ -151,71 +152,73 @@
                     </p>
                 </div>
             @else
-                <div class="w-full overflow-x-auto">
-                    <table class="w-full min-w-[950px] divide-y divide-slate-200">
-                        <thead class="bg-slate-50">
-                            <tr class="text-left text-[11px] font-semibold uppercase tracking-wide text-slate-600">
-                                <th class="whitespace-nowrap px-4 py-3">Date</th>
-                                <th class="whitespace-nowrap px-4 py-3">Request Number</th>
-                                <th class="whitespace-nowrap px-4 py-3">Requested By</th>
-                                <th class="whitespace-nowrap px-4 py-3">Correction Type</th>
-                                <th class="whitespace-nowrap px-4 py-3">Affected Record</th>
-                                <th class="whitespace-nowrap px-4 py-3">Status</th>
-                                <th class="whitespace-nowrap px-4 py-3 text-right">Details</th>
-                            </tr>
-                        </thead>
-
-                        <tbody class="divide-y divide-slate-200 bg-white">
-                            @foreach ($requests as $correction)
-                                <tr class="align-middle hover:bg-slate-50/70">
-                                    <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-600">
-                                        {{ $correction->created_at?->timezone('Asia/Manila')->format('M d, Y') }}
-                                        <span class="mt-0.5 block text-[11px] text-slate-400">
-                                            {{ $correction->created_at?->timezone('Asia/Manila')->format('h:i A') }}
-                                        </span>
-                                    </td>
-
-                                    <td class="whitespace-nowrap px-4 py-3 text-xs font-semibold text-slate-800">
-                                        {{ $correction->number }}
-                                    </td>
-
-                                    <td class="whitespace-nowrap px-4 py-3">
-                                        <p class="text-xs font-semibold text-slate-800">
-                                            {{ $correction->requester?->full_name ?? 'Unknown employee' }}
-                                        </p>
-                                        <p class="mt-0.5 text-[11px] text-slate-500">
-                                            {{ $correction->requester?->employee_number ?? '—' }}
-                                        </p>
-                                    </td>
-
-                                    <td class="px-4 py-3 text-xs text-slate-600">
-                                        {{ str_replace('_', ' ', $correction->correction_type) }}
-                                    </td>
-
-                                    <td class="px-4 py-3 text-xs text-slate-600">
-                                        <span class="font-medium text-slate-700">
-                                            {{ $correction->entity_type }}
-                                        </span>
-                                        <span class="mt-0.5 block text-[11px] text-slate-400">
-                                            {{ $correction->entity_key }}
-                                        </span>
-                                    </td>
-
-                                    <td class="whitespace-nowrap px-4 py-3">
-                                        <x-status-badge :status="$correction->status" :label="$correction->status->label()" />
-                                    </td>
-
-                                    <td class="whitespace-nowrap px-4 py-3 text-right">
-                                        <a href="{{ route('correction-requests.show', $correction) }}"
-                                           class="text-xs font-semibold text-aquora-800 hover:text-aquora-900 hover:underline">
-                                            View details
-                                        </a>
-                                    </td>
+                <x-record-cards>
+                    <div class="w-full overflow-x-auto">
+                        <table role="table" class="aq-list w-full min-w-[950px] divide-y divide-slate-200">
+                            <thead role="rowgroup" class="bg-slate-50">
+                                <tr role="row" class="text-left text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                                    <th role="columnheader" scope="col" class="whitespace-nowrap px-4 py-3">Date</th>
+                                    <th role="columnheader" scope="col" class="whitespace-nowrap px-4 py-3">Request Number</th>
+                                    <th role="columnheader" scope="col" class="whitespace-nowrap px-4 py-3">Requested By</th>
+                                    <th role="columnheader" scope="col" class="whitespace-nowrap px-4 py-3">Correction Type</th>
+                                    <th role="columnheader" scope="col" class="whitespace-nowrap px-4 py-3">Affected Record</th>
+                                    <th role="columnheader" scope="col" class="whitespace-nowrap px-4 py-3">Status</th>
+                                    <th role="columnheader" scope="col" class="whitespace-nowrap px-4 py-3 text-right">Details</th>
                                 </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
+                            </thead>
+
+                            <tbody role="rowgroup" class="divide-y divide-slate-200 bg-white">
+                                @foreach ($requests as $correction)
+                                    <tr role="row" class="align-middle hover:bg-slate-50/70">
+                                        <td role="cell" class="whitespace-nowrap px-4 py-3 text-xs text-slate-600"><span class="aq-field-label" aria-hidden="true">Date</span>
+                                            {{ $correction->created_at?->timezone('Asia/Manila')->format('M d, Y') }}
+                                            <span class="mt-0.5 block text-[11px] text-slate-400">
+                                                {{ $correction->created_at?->timezone('Asia/Manila')->format('h:i A') }}
+                                            </span>
+                                        </td>
+
+                                        <td role="cell" class="whitespace-nowrap px-4 py-3 text-xs font-semibold text-slate-800"><span class="aq-field-label" aria-hidden="true">Request Number</span>
+                                            {{ $correction->number }}
+                                        </td>
+
+                                        <td role="cell" class="whitespace-nowrap px-4 py-3"><span class="aq-field-label" aria-hidden="true">Requested By</span>
+                                            <p class="text-xs font-semibold text-slate-800">
+                                                {{ $correction->requester?->full_name ?? 'Unknown employee' }}
+                                            </p>
+                                            <p class="mt-0.5 text-[11px] text-slate-500">
+                                                {{ $correction->requester?->employee_number ?? '—' }}
+                                            </p>
+                                        </td>
+
+                                        <td role="cell" class="px-4 py-3 text-xs text-slate-600"><span class="aq-field-label" aria-hidden="true">Correction Type</span>
+                                            {{ str_replace('_', ' ', $correction->correction_type) }}
+                                        </td>
+
+                                        <td role="cell" class="px-4 py-3 text-xs text-slate-600"><span class="aq-field-label" aria-hidden="true">Affected Record</span>
+                                            <span class="font-medium text-slate-700">
+                                                {{ $correction->entity_type }}
+                                            </span>
+                                            <span class="mt-0.5 block text-[11px] text-slate-400">
+                                                {{ $correction->entity_key }}
+                                            </span>
+                                        </td>
+
+                                        <td role="cell" class="whitespace-nowrap px-4 py-3"><span class="aq-field-label" aria-hidden="true">Status</span>
+                                            <x-status-badge :status="$correction->status" :label="$correction->status->label()" />
+                                        </td>
+
+                                        <td role="cell" class="aq-record-action whitespace-nowrap px-4 py-3 text-right">
+                                            <a href="{{ route('correction-requests.show', $correction) }}"
+                                               class="text-xs font-semibold text-aquora-800 hover:text-aquora-900 hover:underline">
+                                                View details
+                                            </a>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </x-record-cards>
 
                 <div class="border-t border-slate-200 px-4 py-3 sm:px-5">
                     {{ $requests->links() }}

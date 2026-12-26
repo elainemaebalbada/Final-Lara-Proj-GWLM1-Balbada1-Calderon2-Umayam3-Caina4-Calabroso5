@@ -155,39 +155,41 @@
             </div>
 
             @if (count($fields))
-                <div class="overflow-x-auto">
-                    <table class="w-full min-w-[600px] divide-y divide-slate-200">
-                        <thead class="bg-slate-50">
-                            <tr class="text-left text-xs font-semibold text-slate-600">
-                                <th class="px-4 py-3">Field</th>
-                                <th class="px-4 py-3">Original Value</th>
-                                <th class="px-4 py-3">Requested Value</th>
-                            </tr>
-                        </thead>
-
-                        <tbody class="divide-y divide-slate-200">
-                            @foreach ($fields as $field)
-                                <tr class="align-top">
-                                    <td class="px-4 py-3 text-xs font-semibold text-slate-700">
-                                        {{ ucwords(str_replace('_', ' ', $field)) }}
-                                    </td>
-
-                                    <td class="px-4 py-3 text-xs text-slate-600">
-                                        <span class="block whitespace-pre-wrap break-words">{{ array_key_exists($field, $originalValues)
-                                                ? $formatValue($originalValues[$field])
-                                                : 'Not recorded' }}</span>
-                                    </td>
-
-                                    <td class="px-4 py-3 text-xs font-medium text-slate-800">
-                                        <span class="block whitespace-pre-wrap break-words">{{ array_key_exists($field, $requestedChanges)
-                                                ? $formatValue($requestedChanges[$field])
-                                                : 'No change requested' }}</span>
-                                    </td>
+                <x-record-cards>
+                    <div class="overflow-x-auto">
+                        <table role="table" class="aq-comparison w-full min-w-[600px] divide-y divide-slate-200">
+                            <thead role="rowgroup" class="bg-slate-50">
+                                <tr role="row" class="text-left text-xs font-semibold text-slate-600">
+                                    <th role="columnheader" scope="col" class="px-4 py-3">Field</th>
+                                    <th role="columnheader" scope="col" class="px-4 py-3">Original Value</th>
+                                    <th role="columnheader" scope="col" class="px-4 py-3">Requested Value</th>
                                 </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
+                            </thead>
+
+                            <tbody role="rowgroup" class="divide-y divide-slate-200">
+                                @foreach ($fields as $field)
+                                    <tr role="row" class="align-top">
+                                        <td role="cell" class="px-4 py-3 text-xs font-semibold text-slate-700"><span class="aq-field-label" aria-hidden="true">Field</span>
+                                            {{ ucwords(str_replace('_', ' ', $field)) }}
+                                        </td>
+
+                                        <td role="cell" class="px-4 py-3 text-xs text-slate-600"><span class="aq-field-label" aria-hidden="true">Original Value</span>
+                                            <span class="block whitespace-pre-wrap break-words">{{ array_key_exists($field, $originalValues)
+                                                    ? $formatValue($originalValues[$field])
+                                                    : 'Not recorded' }}</span>
+                                        </td>
+
+                                        <td role="cell" class="px-4 py-3 text-xs font-medium text-slate-800"><span class="aq-field-label" aria-hidden="true">Requested Value</span>
+                                            <span class="block whitespace-pre-wrap break-words">{{ array_key_exists($field, $requestedChanges)
+                                                    ? $formatValue($requestedChanges[$field])
+                                                    : 'No change requested' }}</span>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </x-record-cards>
             @else
                 <div class="p-5 text-sm text-slate-500">
                     No correction values were recorded.

@@ -117,80 +117,82 @@
                     </p>
                 </div>
             @else
-                <div class="w-full overflow-x-auto">
-                    <table class="w-full min-w-[1050px] table-fixed border-collapse">
-                        <colgroup>
-                            <col style="width: 12%">
-                            <col style="width: 17%">
-                            <col style="width: 18%">
-                            <col style="width: 13%">
-                            <col style="width: 30%">
-                            <col style="width: 10%">
-                        </colgroup>
+                <x-record-cards>
+                    <div class="w-full overflow-x-auto">
+                        <table role="table" class="aq-list w-full min-w-[1050px] table-fixed border-collapse">
+                            <colgroup>
+                                <col style="width: 12%">
+                                <col style="width: 17%">
+                                <col style="width: 18%">
+                                <col style="width: 13%">
+                                <col style="width: 30%">
+                                <col style="width: 10%">
+                            </colgroup>
 
-                        <thead class="bg-slate-50">
-                            <tr class="border-b border-slate-200 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                                <th class="px-4 py-3">Date &amp; Time</th>
-                                <th class="px-4 py-3">Employee</th>
-                                <th class="px-4 py-3">Action</th>
-                                <th class="px-4 py-3">Affected Record</th>
-                                <th class="px-4 py-3">Description</th>
-                                <th class="px-4 py-3 text-right">Details</th>
-                            </tr>
-                        </thead>
-
-                        <tbody class="bg-white">
-                            @foreach ($activities as $activity)
-                                <tr class="border-b border-slate-200 align-top transition-colors hover:bg-slate-50/70 last:border-b-0">
-                                    <td class="px-4 py-3 text-xs text-slate-600">
-                                        <span class="block whitespace-nowrap">
-                                            {{ $activity->created_at?->timezone('Asia/Manila')->format('M d, Y') }}
-                                        </span>
-                                        <span class="mt-0.5 block whitespace-nowrap text-[11px] text-slate-400">
-                                            {{ $activity->created_at?->timezone('Asia/Manila')->format('h:i:s A') }}
-                                        </span>
-                                    </td>
-
-                                    <td class="px-4 py-3">
-                                        <p class="text-xs font-semibold text-slate-800">
-                                            {{ $activity->user?->full_name ?? 'System / Deleted User' }}
-                                        </p>
-                                        <p class="mt-0.5 text-[11px] text-slate-500">
-                                            {{ $activity->user?->employee_number ?? '—' }}
-                                            · {{ $activity->actor_role ?? 'Unknown role' }}
-                                        </p>
-                                    </td>
-
-                                    <td class="px-4 py-3">
-                                        <span class="inline-flex max-w-full rounded-md bg-aquora-50 px-2 py-1 text-[11px] font-semibold text-aquora-800 break-words">
-                                            {{ $activity->action }}
-                                        </span>
-                                    </td>
-
-                                    <td class="px-4 py-3 text-xs text-slate-600">
-                                        <span class="block font-medium text-slate-700">
-                                            {{ $activity->entity_type }}
-                                        </span>
-                                        <span class="mt-0.5 block text-[11px] text-slate-400">
-                                            {{ $activity->entity_key ?? 'No record key' }}
-                                        </span>
-                                    </td>
-
-                                    <td class="px-4 py-3 text-xs leading-5 text-slate-600 break-words">
-                                        {{ $activity->description }}
-                                    </td>
-
-                                    <td class="px-4 py-3 text-right">
-                                        <a href="{{ route('activity-logs.show', $activity) }}"
-                                           class="whitespace-nowrap text-xs font-semibold text-aquora-800 hover:text-aquora-900 hover:underline">
-                                            View details
-                                        </a>
-                                    </td>
+                            <thead role="rowgroup" class="bg-slate-50">
+                                <tr role="row" class="border-b border-slate-200 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                                    <th role="columnheader" scope="col" class="px-4 py-3">Date &amp; Time</th>
+                                    <th role="columnheader" scope="col" class="px-4 py-3">Employee</th>
+                                    <th role="columnheader" scope="col" class="px-4 py-3">Action</th>
+                                    <th role="columnheader" scope="col" class="px-4 py-3">Affected Record</th>
+                                    <th role="columnheader" scope="col" class="px-4 py-3">Description</th>
+                                    <th role="columnheader" scope="col" class="px-4 py-3 text-right">Details</th>
                                 </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
+                            </thead>
+
+                            <tbody role="rowgroup" class="bg-white">
+                                @foreach ($activities as $activity)
+                                    <tr role="row" class="border-b border-slate-200 align-top transition-colors hover:bg-slate-50/70 last:border-b-0">
+                                        <td role="cell" class="px-4 py-3 text-xs text-slate-600"><span class="aq-field-label" aria-hidden="true">Date &amp; Time</span>
+                                            <span class="block whitespace-nowrap">
+                                                {{ $activity->created_at?->timezone('Asia/Manila')->format('M d, Y') }}
+                                            </span>
+                                            <span class="mt-0.5 block whitespace-nowrap text-[11px] text-slate-400">
+                                                {{ $activity->created_at?->timezone('Asia/Manila')->format('h:i:s A') }}
+                                            </span>
+                                        </td>
+
+                                        <td role="cell" class="px-4 py-3"><span class="aq-field-label" aria-hidden="true">Employee</span>
+                                            <p class="text-xs font-semibold text-slate-800">
+                                                {{ $activity->user?->full_name ?? 'System / Deleted User' }}
+                                            </p>
+                                            <p class="mt-0.5 text-[11px] text-slate-500">
+                                                {{ $activity->user?->employee_number ?? '—' }}
+                                                · {{ $activity->actor_role ?? 'Unknown role' }}
+                                            </p>
+                                        </td>
+
+                                        <td role="cell" class="px-4 py-3"><span class="aq-field-label" aria-hidden="true">Action</span>
+                                            <span class="inline-flex max-w-full rounded-md bg-aquora-50 px-2 py-1 text-[11px] font-semibold text-aquora-800 break-words">
+                                                {{ $activity->action }}
+                                            </span>
+                                        </td>
+
+                                        <td role="cell" class="px-4 py-3 text-xs text-slate-600"><span class="aq-field-label" aria-hidden="true">Affected Record</span>
+                                            <span class="block font-medium text-slate-700">
+                                                {{ $activity->entity_type }}
+                                            </span>
+                                            <span class="mt-0.5 block text-[11px] text-slate-400">
+                                                {{ $activity->entity_key ?? 'No record key' }}
+                                            </span>
+                                        </td>
+
+                                        <td role="cell" class="px-4 py-3 text-xs leading-5 text-slate-600 break-words"><span class="aq-field-label" aria-hidden="true">Description</span>
+                                            {{ $activity->description }}
+                                        </td>
+
+                                        <td role="cell" class="aq-record-action px-4 py-3 text-right">
+                                            <a href="{{ route('activity-logs.show', $activity) }}"
+                                               class="whitespace-nowrap text-xs font-semibold text-aquora-800 hover:text-aquora-900 hover:underline">
+                                                View details
+                                            </a>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </x-record-cards>
 
                 <div class="border-t border-slate-200 px-4 py-3 sm:px-5">
                     {{ $activities->links() }}
