@@ -2,6 +2,7 @@ export default function workspace() {
     const desktop = window.matchMedia('(min-width: 1024px)');
     let previousOverflow = '';
     let onChange;
+    let forgetSidebarScroll = false;
 
     return {
         desktop: desktop.matches,
@@ -22,6 +23,52 @@ export default function workspace() {
                 }
             };
             desktop.addEventListener('change', onChange);
+            this.$nextTick(() => this.restoreSidebarScroll());
+        },
+
+        rememberSidebarScroll() {
+            const navigation = this.$refs.sidebarNavigation;
+            if (forgetSidebarScroll || !navigation?.dataset.scrollKey) return;
+
+            try {
+                window.sessionStorage.setItem(
+                    navigation.dataset.scrollKey,
+                    String(Math.max(0, navigation.scrollTop)),
+                );
+            } catch {
+                // Navigation must still work if browser storage is unavailable.
+            }
+        },
+
+        restoreSidebarScroll() {
+            const navigation = this.$refs.sidebarNavigation;
+            if (forgetSidebarScroll || !navigation?.dataset.scrollKey) return;
+
+            try {
+                const saved = window.sessionStorage.getItem(navigation.dataset.scrollKey);
+                if (saved === null || saved.trim() === '') return;
+
+                const position = Number(saved);
+
+                if (Number.isFinite(position) && position >= 0) {
+                    navigation.scrollTop = position;
+                }
+            } catch {
+                // Use the default scroll position if storage is unavailable.
+            }
+        },
+
+        clearSidebarScroll() {
+            forgetSidebarScroll = true;
+
+            const key = this.$refs.sidebarNavigation?.dataset.scrollKey;
+            if (!key) return;
+
+            try {
+                window.sessionStorage.removeItem(key);
+            } catch {
+                // Storage failures must never interfere with signing out.
+            }
         },
 
         destroy() {
