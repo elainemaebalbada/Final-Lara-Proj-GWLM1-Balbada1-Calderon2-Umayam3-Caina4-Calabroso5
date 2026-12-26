@@ -1,6 +1,8 @@
+
 <?php
 
 use App\Http\Controllers\ConcessionaireController;
+use App\Http\Controllers\ConcessionaireClassificationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
@@ -32,9 +34,10 @@ Route::middleware([
         'update',
     ])->name('profile.update');
 
-    // Concessionaire Registration
+    // Administrator-only modules
     Route::middleware('role:ADMIN')->group(function () {
 
+        // Concessionaire Registration
         Route::get('/concessionaires/create', [
             ConcessionaireController::class,
             'create',
@@ -44,6 +47,37 @@ Route::middleware([
             ConcessionaireController::class,
             'store',
         ])->name('concessionaires.store');
+
+        // Concessionaire Classification Management
+        Route::get('/classifications', [
+            ConcessionaireClassificationController::class,
+            'index',
+        ])->name('classifications.index');
+
+        Route::get('/classifications/create', [
+            ConcessionaireClassificationController::class,
+            'create',
+        ])->name('classifications.create');
+
+        Route::post('/classifications', [
+            ConcessionaireClassificationController::class,
+            'store',
+        ])->name('classifications.store');
+
+        Route::get('/classifications/{classification}/edit', [
+            ConcessionaireClassificationController::class,
+            'edit',
+        ])->name('classifications.edit');
+
+        Route::put('/classifications/{classification}', [
+            ConcessionaireClassificationController::class,
+            'update',
+        ])->name('classifications.update');
+
+        Route::patch('/classifications/{classification}/toggle-status', [
+            ConcessionaireClassificationController::class,
+            'toggleStatus',
+        ])->name('classifications.toggle-status');
 
     });
 
