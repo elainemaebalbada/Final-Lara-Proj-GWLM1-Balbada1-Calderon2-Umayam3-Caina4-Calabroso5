@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AQUORA · Collection reconciliation</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f9fb;color:#17283b;font:14px/1.5 "Segoe UI",system-ui,sans-serif}header{background:linear-gradient(112deg,#134e4a,#115e59 65%,#0f766e);color:white}
+main,.bar{max-width:1080px;margin:auto;padding:0 22px}.bar,.row,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.bar{height:70px}.brand{font-size:19px;font-weight:750;letter-spacing:2px}.tag{margin-left:auto;border:1px solid #ffffff66;padding:4px 12px;border-radius:20px;font-size:12px}h1{margin:27px 0 2px;letter-spacing:-.8px;font-size:26px}h2{font-size:17px;margin:0}p{margin:4px 0 12px;color:#52647a}nav{margin:16px 0 20px;border-bottom:1px solid #dbe4ea;gap:20px}button,input,select,textarea{font:inherit;border-radius:8px;padding:10px 14px;border:1px solid #c9d5de;background:white;color:inherit;max-width:100%;min-width:0}button{cursor:pointer;font-weight:600}button:hover{background:#ecfdf5}nav button{background:none;border:none;padding:11px 1px;border-radius:0;color:#516278;border-bottom:3px solid transparent}nav .active{color:#0f766e;border-color:#0d9488}.primary{background:#0f766e;color:white;border-color:#0f766e}.primary:hover{background:#115e59}
+section,article{background:white;border:1px solid #dfe7ee;border-radius:13px;box-shadow:0 2px 4px #102b3f06;padding:21px;margin-bottom:16px}.row{justify-content:space-between}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}small,label{color:#516278;font-size:13px}strong{display:block;font-size:22px;letter-spacing:-.4px;margin:4px 0;font-variant-numeric:tabular-nums}article:first-child{border-top:3px solid #0d9488}input,textarea,select{width:100%;margin-top:5px}input{text-align:right;font-variant-numeric:tabular-nums}input:focus,textarea:focus,select:focus{outline:2px solid #0d9488}label{display:block}table{border-collapse:collapse;width:100%;margin:16px 0;font-variant-numeric:tabular-nums}th,td{padding:12px;text-align:right;border-bottom:1px solid #e5edf2}th{font-size:12px;background:#f5f8fb;color:#52647a}td:first-child,th:first-child{text-align:left;font-weight:600}td input{width:136px;margin:0}b{font-weight:600}.ok,.warn,.info{border-radius:7px;padding:5px 9px;font-size:13px;display:inline-block}.ok{color:#116756;background:#e3f6ef}.warn{color:#93430f;background:#fff1db}.info{color:#36506d;background:#edf3fa}.message{display:block;padding:12px;margin:15px 0;overflow-wrap:anywhere}summary{cursor:pointer;color:#0f766e;font-weight:600}details{padding:9px 0}footer{color:#52647a;text-align:center;margin:20px 0 36px;font-size:13px} [hidden]{display:none!important}
+@media(max-width:720px){main,.bar{padding:0 14px}section,article{padding:14px}.grid{grid-template-columns:1fr;gap:8px}article{margin-bottom:0;display:flex;align-items:center;justify-content:space-between}strong{font-size:18px}.grid{margin-bottom:14px}nav{gap:12px;font-size:13px}h1{font-size:22px}thead{display:none}table,tbody,tr,td{display:block}tr{padding:8px 0;border-bottom:1px solid #dbe4ea}td{display:flex;align-items:center;justify-content:space-between;padding:5px 0;border:0}td:before{content:attr(data-label);font-weight:400;color:#52647a;font-size:12px}td:first-child:before{display:none}td:first-child{font-size:16px}.row{gap:8px}.tag{padding:4px 8px}}
+</style>
+<header><div class="bar"><svg width="29" height="36" viewBox="0 0 32 38" aria-hidden="true"><path fill="#99f6e4" d="M16 1C12 9 2 16 2 23a14 14 0 0 0 28 0C30 16 20 9 16 1"/><path fill="none" stroke="#115e59" stroke-width="3" d="M5 23Q11 18 16 23T27 23"/></svg><span class="brand">AQUORA</span><span class="tag">Sample data only</span></div></header>
+<main>
+<h1>Collection reconciliation</h1>
+<p>Daily remittance · AQ-RMT-202612-00001 · 26 Dec 2026</p>
+<nav aria-label="Preview screens"><button>Preparation</button><button>Verification</button><button>History</button></nav>
+<div id="work">
+<section class="row"><div><small>Collector</small><h2>Angela Cruz</h2></div><div><small>Treasurer</small><h2>James Flores</h2></div><button id="reset">Reset example</button></section>
+<div class="grid"><article><small>Expected total</small><strong>₱9,000.00</strong></article><article><small id="totalLabel">Verified total</small><strong id="total"></strong></article><article><small id="diffLabel">Net variance</small><strong id="net"></strong></article></div>
+<section>
+<h2 id="heading"></h2><p id="hint"></p>
+<table><thead><tr><th>Payment channel</th><th>Expected</th><th>Declared</th><th class="review">Verified</th><th class="review">Variance</th><th class="review">Amount check</th></tr></thead><tbody id="rows"></tbody></table>
+<div id="notice" role="status"></div>
+<details class="review"><summary>Noncash verification details · sample only</summary>
+<p>E-wallet · Demo Wallet · EW-026 · ₱2,500.00<br>Bank transfer · Demo Bank · BT-026 · ₱1,500.00<br>Verified by James Flores on 26 Dec 2026. These fixed sample references are for comparison only.</p></details>
+<div class="row"><small>Amounts in PHP · Up to two decimal places</small><button class="primary" id="next"></button></div>
+</section>
+<section id="notes" class="review"><h2>Discrepancy preview</h2><div id="issues"></div>
+<label>Review note · fictional details only<textarea rows="2" maxlength="500" id="note" placeholder="Describe the difference for follow-up"></textarea></label>
+<div class="row"><small id="feedback" role="status"></small><button id="save">Add to sample history</button></div></section>
+</div>
+<section id="history" hidden><h2>Sample history</h2><p>Preview entries from this session only.</p><div id="log"></div></section>
+<footer>Standalone preview · No payment, approval or database changes. Reloading clears your edits.</footer>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+const names=['Cash','E-wallet','Bank transfer'],expected=[500000,250000,150000];
+const tabs=[...document.querySelectorAll('nav button')];
+const money=n=>(n<0?'−':'')+'₱'+Math.floor(Math.abs(n)/100).toLocaleString('en-US')+'.'+String(Math.abs(n)%100).padStart(2,'0');
+function cents(s){
+ if(!/^[0-9]{1,12}(?:[.][0-9]{1,2})?$/.test(s))return null;
+ const [whole,part='']=s.split('.');
+ return Number(whole)*100+Number(part.padEnd(2,'0'));
+}
+let mode,summary,issues,entries=[];
+el('rows').innerHTML=names.map((name,i)=>'<tr><td>'+name+'</td><td data-label="Expected">'+money(expected[i])+'</td>'+['Declared','Verified'].map((label,j)=>'<td data-label="'+label+'" class="'+(j?'review':'')+'"><input inputmode="decimal" aria-label="'+name+' '+label+'" id="'+(j?'v':'d')+i+'"></td>').join('')+'<td class="review" data-label="Variance" id="diff'+i+'"></td><td class="review" data-label="Amount check"><b id="badge'+i+'"></b></td></tr>').join('');
+function update(){
+ let sum=0, incomplete=false;issues=[];
+ expected.forEach((amount,i)=>{
+ const field=el((mode?'v':'d')+i),n=cents(field.value),diff=n===null?null:n-amount;
+ field.setAttribute('aria-invalid',String(n===null&&field.value!==''));
+ const state=diff===null?(field.value?'Invalid':'Pending'):diff===0?'Matched':diff<0?'Shortage':'Overage';
+ const badge=el('badge'+i);
+ badge.textContent=state;badge.className=diff===null?'info':diff?'warn':'ok';
+ el('diff'+i).textContent=diff===null?'—':money(diff);
+ if(n===null)incomplete=true;else sum+=n;
+ if(diff!==0)issues.push(names[i]+' · '+state+(diff===null?'':' '+money(Math.abs(diff))));
+ });
+ el('total').textContent=incomplete?'—':money(sum);
+ el('net').textContent=incomplete?'—':money(sum-900000);
+ summary=issues.join(' | ');
+ const notice=el('notice');
+ notice.className='message '+(issues.length?'warn':'ok');
+ notice.textContent=incomplete?'Enter valid amounts in all channels. Blank amounts are pending.':issues.length?summary:(mode?'All channel amounts match. Check supporting evidence separately.':'Declared amounts match expected collections.');
+ el('issues').textContent=summary;
+ el('issues').className='warn message';
+ el('notes').hidden=!mode||incomplete||!issues.length;
+ el('next').disabled=!mode&&incomplete;
+ el('feedback').textContent='';
+}
+function show(index){
+ mode=index;
+ tabs.forEach((tab,i)=>{tab.classList.toggle('active',i===index);tab.setAttribute('aria-pressed',String(i===index))});
+ el('work').hidden=index===2;el('history').hidden=index!==2;
+ if(index===2)return;
+ document.querySelectorAll('.review').forEach(x=>x.hidden=!index);
+ names.forEach((_,i)=>el('d'+i).readOnly=!!index);
+ el('heading').textContent=index?'Verify collections':'Prepare remittance';
+ el('hint').textContent=index?'Enter independently verified amounts. Variance compares verified and expected amounts per channel.':'Enter the amounts declared by the collector. This preview does not submit a remittance.';
+ el('totalLabel').textContent=index?'Verified total':'Declared total';
+ el('diffLabel').textContent=index?'Net variance':'Declared less expected';
+ el('next').textContent=index?'Edit declaration':'Preview verification';
+ update();
+}
+function historyView(){
+ el('log').replaceChildren();
+ for(const entry of [...entries,'Sample remittance prepared · Angela Cruz · 26 Dec 2026']){
+ const p=document.createElement('p');p.className='info message';p.textContent=entry;el('log').append(p);
+ }
+}
+function reset(){
+ expected.forEach((n,i)=>{el('d'+i).value=(n/100).toFixed(2);el('v'+i).value=i===0?'4900.00':el('d'+i).value});
+ entries=[];el('note').value='';historyView();show(1);
+}
+tabs.forEach((tab,i)=>tab.onclick=()=>show(i));
+el('rows').oninput=update;
+el('next').onclick=()=>show(1-mode);
+el('reset').onclick=reset;
+el('save').onclick=()=>{
+ const note=el('note').value.trim();
+ if(!note){el('feedback').textContent='Enter a review note first.';return}
+ entries.unshift('AQ-RMT-202612-00001 · '+summary+' — '+note);
+ el('note').value='';historyView();show(2);
+};
+reset();
+</script></html>
