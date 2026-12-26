@@ -2,12 +2,6 @@
     @php
         $status = $correctionRequest->status;
 
-        $statusStyles = [
-            'PENDING' => 'border-amber-200 bg-amber-50 text-amber-800',
-            'APPROVED' => 'border-blue-200 bg-blue-50 text-blue-800',
-            'REJECTED' => 'border-red-200 bg-red-50 text-red-800',
-            'EXECUTED' => 'border-emerald-200 bg-emerald-50 text-emerald-800',
-        ];
 
         $originalValues = $correctionRequest->original_values ?? [];
         $requestedChanges = $correctionRequest->requested_changes ?? [];
@@ -50,16 +44,16 @@
         {{-- Page heading --}}
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <h1 class="text-xl font-bold tracking-tight text-slate-900">
+                <h1 class="aq-page-title">
                     Correction Request Details
                 </h1>
-                <p class="mt-1 text-xs text-slate-500">
+                <p class="mt-1 text-sm text-slate-500">
                     Review the submitted correction and its associated information.
                 </p>
             </div>
 
             <a href="{{ route('correction-requests.index') }}"
-               class="aq-button-secondary inline-flex items-center justify-center gap-2 text-xs">
+               class="aq-button-secondary inline-flex items-center justify-center gap-2 min-h-[42px]">
                 <span aria-hidden="true">&larr;</span>
                 Back to Correction Requests
             </a>
@@ -82,9 +76,7 @@
                     </p>
                 </div>
 
-                <span class="inline-flex w-fit items-center rounded-md border px-3 py-1.5 text-xs font-semibold {{ $statusStyles[$status->value] ?? 'border-slate-200 bg-slate-50 text-slate-700' }}">
-                    {{ $status->label() }}
-                </span>
+                <x-status-badge :status="$status" :label="$status->label()" />
             </div>
 
             <div class="grid grid-cols-1 gap-5 p-4 sm:grid-cols-2 sm:p-5">
@@ -138,7 +130,7 @@
         {{-- Requester's reason --}}
         <section class="aq-card overflow-hidden">
             <div class="border-b border-slate-200 px-4 py-3 sm:px-5">
-                <h2 class="text-sm font-bold text-slate-800">
+                <h2 class="text-base font-semibold text-slate-900">
                     Reason for Correction
                 </h2>
                 <p class="mt-1 text-xs text-slate-500">
@@ -154,7 +146,7 @@
         {{-- Values comparison --}}
         <section class="aq-card overflow-hidden">
             <div class="border-b border-slate-200 px-4 py-3 sm:px-5">
-                <h2 class="text-sm font-bold text-slate-800">
+                <h2 class="text-base font-semibold text-slate-900">
                     Correction Details
                 </h2>
                 <p class="mt-1 text-xs text-slate-500">
@@ -207,7 +199,7 @@
         @if ($correctionRequest->reviewed_at)
             <section class="aq-card overflow-hidden">
                 <div class="border-b border-slate-200 px-4 py-3 sm:px-5">
-                    <h2 class="text-sm font-bold text-slate-800">
+                    <h2 class="text-base font-semibold text-slate-900">
                         Review Information
                     </h2>
                     <p class="mt-1 text-xs text-slate-500">
@@ -249,7 +241,7 @@
                             &#10003;
                         </span>
                         <div>
-                            <h2 class="text-sm font-bold text-slate-800">
+                            <h2 class="text-base font-semibold text-slate-900">
                                 Execution Information
                             </h2>
                             <p class="mt-0.5 text-xs text-emerald-700">
@@ -281,7 +273,7 @@
         @if ($correctionRequest->canBeReviewed())
             <section class="aq-card overflow-hidden">
                 <div class="border-b border-slate-200 px-4 py-3 sm:px-5">
-                    <h2 class="text-sm font-bold text-slate-800">
+                    <h2 class="text-base font-semibold text-slate-900">
                         Review Correction Request
                     </h2>
                     <p class="mt-1 text-xs text-slate-500">
@@ -292,7 +284,7 @@
                 <div class="space-y-4 p-4 sm:p-5">
                     <div>
                         <label for="review_notes"
-                               class="aq-label mb-1.5 block text-xs">
+                               class="aq-label mb-1.5 block">
                             Review Notes
                         </label>
 
@@ -318,7 +310,7 @@
                             @method('PATCH')
 
                             <button type="submit"
-                                    class="aq-button-primary w-full text-xs sm:w-auto">
+                                    class="aq-button-primary w-full sm:w-auto min-h-[42px]">
                                 Approve Request
                             </button>
                         </form>
@@ -336,7 +328,7 @@
 
                             <button type="submit"
                                     onclick="document.getElementById('rejection-review-notes').value = document.getElementById('review_notes').value"
-                                    class="aq-button-secondary w-full border-red-200 text-red-700 hover:bg-red-50 sm:w-auto">
+                                    class="aq-button-secondary w-full border-red-200 text-red-700 hover:bg-red-50 sm:w-auto min-h-[42px]">
                                 Reject Request
                             </button>
                         </form>
@@ -348,7 +340,7 @@
             {{-- Execution action --}}
             <section class="aq-card overflow-hidden">
                 <div class="border-b border-slate-200 px-4 py-3 sm:px-5">
-                    <h2 class="text-sm font-bold text-slate-800">
+                    <h2 class="text-base font-semibold text-slate-900">
                         Execute Approved Correction
                     </h2>
                     <p class="mt-1 text-xs text-slate-500">
@@ -376,7 +368,7 @@
                             @method('PATCH')
 
                             <button type="submit"
-                                    class="aq-button-primary w-full text-xs sm:w-auto">
+                                    class="aq-button-primary w-full sm:w-auto min-h-[42px]">
                                 Execute Correction
                             </button>
                         </form>
@@ -397,7 +389,7 @@
         @else
             {{-- Completed request --}}
             <section class="aq-card p-4 sm:p-5">
-                <h2 class="text-sm font-bold text-slate-800">
+                <h2 class="text-base font-semibold text-slate-900">
                     Review Completed
                 </h2>
                 <p class="mt-1 text-xs text-slate-500">

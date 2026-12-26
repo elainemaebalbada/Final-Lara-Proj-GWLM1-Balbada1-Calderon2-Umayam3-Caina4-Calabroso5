@@ -2,8 +2,8 @@
     <div class="mx-auto max-w-7xl space-y-4">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-                <h1 class="text-xl font-bold tracking-tight text-slate-900">Audit Logs</h1>
-                <p class="mt-1 text-xs text-slate-500">
+                <h1 class="aq-page-title">Audit Logs</h1>
+                <p class="mt-1 text-sm text-slate-500">
                     Review recorded system activities and changes. Audit records are read-only.
                 </p>
             </div>
@@ -25,80 +25,82 @@
 
         <section class="aq-card overflow-hidden">
             <div class="border-b border-slate-100 px-4 py-3 sm:px-5">
-                <h2 class="text-sm font-bold text-slate-800">Search and Filters</h2>
+                <h2 class="text-base font-semibold text-slate-900">Search and Filters</h2>
                 <p class="mt-1 text-xs text-slate-500">
                     Narrow the activity history by employee, action, entity, role, or date.
                 </p>
             </div>
 
-            <form method="GET" action="{{ route('activity-logs.index') }}"
-                  class="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+            <x-compact-filters>
+                <form method="GET" action="{{ route('activity-logs.index') }}"
+                      class="aq-filters aq-filters--activity-logs">
 
-                <div class="xl:col-span-2">
-                    <label for="search" class="aq-label mb-1.5 block text-xs">Search</label>
-                    <input id="search" name="search" type="search"
-                           value="{{ request('search') }}"
-                           placeholder="Employee, description, record..."
-                           class="aq-input w-full text-xs">
-                </div>
+                    <div>
+                        <label for="search" class="aq-label">Search</label>
+                        <input id="search" name="search" type="search"
+                               value="{{ request('search') }}"
+                               placeholder="Employee, description, record..."
+                               class="aq-input w-full">
+                    </div>
 
-                <div>
-                    <label for="actor_role" class="aq-label mb-1.5 block text-xs">Actor Role</label>
-                    <select id="actor_role" name="actor_role" class="aq-input w-full text-xs">
-                        <option value="">All roles</option>
-                        @foreach ($roles as $role)
-                            <option value="{{ $role->value }}" @selected(request('actor_role') === $role->value)>
-                                {{ $role->label() }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
+                    <div>
+                        <label for="actor_role" class="aq-label">Actor Role</label>
+                        <select id="actor_role" name="actor_role" class="aq-input w-full">
+                            <option value="">All roles</option>
+                            @foreach ($roles as $role)
+                                <option value="{{ $role->value }}" @selected(request('actor_role') === $role->value)>
+                                    {{ $role->label() }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
 
-                <div>
-                    <label for="action" class="aq-label mb-1.5 block text-xs">Action</label>
-                    <select id="action" name="action" class="aq-input w-full text-xs">
-                        <option value="">All actions</option>
-                        @foreach ($actions as $action)
-                            <option value="{{ $action }}" @selected(request('action') === $action)>{{ $action }}</option>
-                        @endforeach
-                    </select>
-                </div>
+                    <div>
+                        <label for="action" class="aq-label">Action</label>
+                        <select id="action" name="action" class="aq-input w-full">
+                            <option value="">All actions</option>
+                            @foreach ($actions as $action)
+                                <option value="{{ $action }}" @selected(request('action') === $action)>{{ $action }}</option>
+                            @endforeach
+                        </select>
+                    </div>
 
-                <div>
-                    <label for="entity_type" class="aq-label mb-1.5 block text-xs">Entity Type</label>
-                    <select id="entity_type" name="entity_type" class="aq-input w-full text-xs">
-                        <option value="">All entities</option>
-                        @foreach ($entityTypes as $entityType)
-                            <option value="{{ $entityType }}" @selected(request('entity_type') === $entityType)>{{ $entityType }}</option>
-                        @endforeach
-                    </select>
-                </div>
+                    <div>
+                        <label for="entity_type" class="aq-label">Entity Type</label>
+                        <select id="entity_type" name="entity_type" class="aq-input w-full">
+                            <option value="">All entities</option>
+                            @foreach ($entityTypes as $entityType)
+                                <option value="{{ $entityType }}" @selected(request('entity_type') === $entityType)>{{ $entityType }}</option>
+                            @endforeach
+                        </select>
+                    </div>
 
-                <div>
-                    <label for="date_from" class="aq-label mb-1.5 block text-xs">From</label>
-                    <input id="date_from" name="date_from" type="date"
-                           value="{{ request('date_from') }}"
-                           class="aq-input w-full text-xs">
-                </div>
+                    <div>
+                        <label for="date_from" class="aq-label">From</label>
+                        <input id="date_from" name="date_from" type="date"
+                               value="{{ request('date_from') }}"
+                               class="aq-input w-full">
+                    </div>
 
-                <div>
-                    <label for="date_to" class="aq-label mb-1.5 block text-xs">To</label>
-                    <input id="date_to" name="date_to" type="date"
-                           value="{{ request('date_to') }}"
-                           class="aq-input w-full text-xs">
-                </div>
+                    <div>
+                        <label for="date_to" class="aq-label">To</label>
+                        <input id="date_to" name="date_to" type="date"
+                               value="{{ request('date_to') }}"
+                               class="aq-input w-full">
+                    </div>
 
-                <div class="flex items-end gap-2 sm:col-span-2 lg:col-span-3 xl:col-span-6">
-                    <button type="submit" class="aq-button-primary text-xs">Apply Filters</button>
-                    <a href="{{ route('activity-logs.index') }}" class="aq-button-secondary text-xs">Reset</a>
-                </div>
-            </form>
+                    <div class="aq-filter-actions">
+                        <button type="submit" class="aq-button-primary">Apply Filters</button>
+                        <a href="{{ route('activity-logs.index') }}" class="aq-button-secondary">Reset</a>
+                    </div>
+                </form>
+            </x-compact-filters>
         </section>
 
         <section class="aq-card overflow-hidden">
             <div class="flex flex-col gap-1 border-b border-slate-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
                 <div>
-                    <h2 class="text-sm font-bold text-slate-800">Activity History</h2>
+                    <h2 class="text-base font-semibold text-slate-900">Activity History</h2>
                     <p class="mt-1 text-xs text-slate-500">
                         Showing {{ $activities->firstItem() ?? 0 }}–{{ $activities->lastItem() ?? 0 }}
                         of {{ number_format($activities->total()) }} records

@@ -1,20 +1,12 @@
 <x-app-layout>
-    @php
-        $statusStyles = [
-            'PENDING' => 'bg-amber-50 text-amber-800 border-amber-200',
-            'APPROVED' => 'bg-blue-50 text-blue-800 border-blue-200',
-            'REJECTED' => 'bg-red-50 text-red-800 border-red-200',
-            'EXECUTED' => 'bg-emerald-50 text-emerald-800 border-emerald-200',
-        ];
-    @endphp
 
     <div class="mx-auto max-w-7xl space-y-4">
 
         <div>
-            <h1 class="text-xl font-bold tracking-tight text-slate-900">
+            <h1 class="aq-page-title">
                 Correction Requests
             </h1>
-            <p class="mt-1 text-xs text-slate-500">
+            <p class="mt-1 text-sm text-slate-500">
                 Review and manage employee-submitted correction requests.
             </p>
         </div>
@@ -40,100 +32,102 @@
         {{-- Search and filters --}}
         <section class="aq-card overflow-hidden">
             <div class="border-b border-slate-200 px-4 py-3 sm:px-5">
-                <h2 class="text-sm font-bold text-slate-800">Search and Filters</h2>
+                <h2 class="text-base font-semibold text-slate-900">Search and Filters</h2>
                 <p class="mt-1 text-xs text-slate-500">
                     Find requests by number, employee, entity, status, or date.
                 </p>
             </div>
 
-            <form method="GET"
-                  action="{{ route('correction-requests.index') }}"
-                  class="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
+            <x-compact-filters>
+                <form method="GET"
+                      action="{{ route('correction-requests.index') }}"
+                      class="aq-filters aq-filters--correction-requests">
 
-                <div>
-                    <label for="search" class="aq-label mb-1.5 block text-xs">
-                        Search
-                    </label>
-                    <input id="search"
-                           name="search"
-                           type="search"
-                           value="{{ request('search') }}"
-                           placeholder="Request number, employee, entity..."
-                           class="aq-input w-full text-xs">
-                </div>
+                    <div>
+                        <label for="search" class="aq-label">
+                            Search
+                        </label>
+                        <input id="search"
+                               name="search"
+                               type="search"
+                               value="{{ request('search') }}"
+                               placeholder="Request number, employee, entity..."
+                               class="aq-input w-full">
+                    </div>
 
-                <div>
-                    <label for="status" class="aq-label mb-1.5 block text-xs">
-                        Status
-                    </label>
-                    <select id="status" name="status" class="aq-input w-full text-xs">
-                        <option value="">All statuses</option>
-                        @foreach ($statuses as $status)
-                            <option value="{{ $status->value }}"
-                                @selected(request('status') === $status->value)>
-                                {{ $status->label() }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
+                    <div>
+                        <label for="status" class="aq-label">
+                            Status
+                        </label>
+                        <select id="status" name="status" class="aq-input w-full">
+                            <option value="">All statuses</option>
+                            @foreach ($statuses as $status)
+                                <option value="{{ $status->value }}"
+                                    @selected(request('status') === $status->value)>
+                                    {{ $status->label() }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
 
-                <div>
-                    <label for="correction_type" class="aq-label mb-1.5 block text-xs">
-                        Correction Type
-                    </label>
-                    <select id="correction_type"
-                            name="correction_type"
-                            class="aq-input w-full text-xs">
-                        <option value="">All types</option>
-                        @foreach ($correctionTypes as $type)
-                            <option value="{{ $type }}"
-                                @selected(request('correction_type') === $type)>
-                                {{ str_replace('_', ' ', $type) }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
+                    <div>
+                        <label for="correction_type" class="aq-label">
+                            Correction Type
+                        </label>
+                        <select id="correction_type"
+                                name="correction_type"
+                                class="aq-input w-full">
+                            <option value="">All types</option>
+                            @foreach ($correctionTypes as $type)
+                                <option value="{{ $type }}"
+                                    @selected(request('correction_type') === $type)>
+                                    {{ str_replace('_', ' ', $type) }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
 
-                <div>
-                    <label for="date_from" class="aq-label mb-1.5 block text-xs">
-                        From
-                    </label>
-                    <input id="date_from"
-                           name="date_from"
-                           type="date"
-                           value="{{ request('date_from') }}"
-                           class="aq-input w-full text-xs">
-                </div>
+                    <div>
+                        <label for="date_from" class="aq-label">
+                            From
+                        </label>
+                        <input id="date_from"
+                               name="date_from"
+                               type="date"
+                               value="{{ request('date_from') }}"
+                               class="aq-input w-full">
+                    </div>
 
-                <div>
-                    <label for="date_to" class="aq-label mb-1.5 block text-xs">
-                        To
-                    </label>
-                    <input id="date_to"
-                           name="date_to"
-                           type="date"
-                           value="{{ request('date_to') }}"
-                           class="aq-input w-full text-xs">
-                </div>
+                    <div>
+                        <label for="date_to" class="aq-label">
+                            To
+                        </label>
+                        <input id="date_to"
+                               name="date_to"
+                               type="date"
+                               value="{{ request('date_to') }}"
+                               class="aq-input w-full">
+                    </div>
 
-                <div class="flex items-end gap-2">
-                    <button type="submit" class="aq-button-primary text-xs">
-                        Apply Filters
-                    </button>
+                    <div class="aq-filter-actions">
+                        <button type="submit" class="aq-button-primary">
+                            Apply Filters
+                        </button>
 
-                    <a href="{{ route('correction-requests.index') }}"
-                       class="aq-button-secondary text-xs">
-                        Reset
-                    </a>
-                </div>
-            </form>
+                        <a href="{{ route('correction-requests.index') }}"
+                           class="aq-button-secondary">
+                            Reset
+                        </a>
+                    </div>
+                </form>
+            </x-compact-filters>
         </section>
 
         {{-- Request history --}}
         <section class="aq-card overflow-hidden">
             <div class="flex flex-col gap-1 border-b border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
                 <div>
-                    <h2 class="text-sm font-bold text-slate-800">
+                    <h2 class="text-base font-semibold text-slate-900">
                         Request History
                     </h2>
                     <p class="mt-1 text-xs text-slate-500">
@@ -208,9 +202,7 @@
                                     </td>
 
                                     <td class="whitespace-nowrap px-4 py-3">
-                                        <span class="inline-flex items-center rounded-md border px-2 py-1 text-[11px] font-semibold {{ $statusStyles[$correction->status->value] ?? 'border-slate-200 bg-slate-50 text-slate-700' }}">
-                                            {{ $correction->status->label() }}
-                                        </span>
+                                        <x-status-badge :status="$correction->status" :label="$correction->status->label()" />
                                     </td>
 
                                     <td class="whitespace-nowrap px-4 py-3 text-right">

@@ -10,11 +10,11 @@
     <div class="space-y-4">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <h1 class="text-xl font-bold tracking-tight text-slate-900">Manage Employee</h1>
-                <p class="mt-1 text-xs text-slate-500">Update employee information, assignments, and account access.</p>
+                <h1 class="aq-page-title">Manage Employee</h1>
+                <p class="mt-1 text-sm text-slate-500">Update employee information, assignments, and account access.</p>
             </div>
             <a href="{{ route('users.index') }}"
-               class="aq-button-secondary inline-flex items-center justify-center gap-2 text-xs">
+               class="aq-button-secondary inline-flex items-center justify-center gap-2 min-h-[42px]">
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
                 </svg>
@@ -45,14 +45,14 @@
                         <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
                             <input :type="visible ? 'text' : 'password'" value="{{ $temporaryPassword }}"
                                    x-ref="temporaryPassword" readonly autocomplete="off"
-                                   class="aq-input w-full max-w-md font-mono text-xs">
+                                   class="aq-input w-full max-w-md font-mono">
                             <div class="flex flex-wrap items-center gap-2">
                                 <button type="button"
-                                        class="aq-button-secondary inline-flex items-center justify-center !px-4 !py-2.5 text-xs"
+                                        class="aq-button-secondary inline-flex items-center justify-center !px-4 !py-2.5 min-h-[42px]"
                                         @click="visible = !visible"
                                         x-text="visible ? 'Hide' : 'Show'"></button>
                                 <button type="button"
-                                        class="aq-button-secondary inline-flex items-center justify-center !px-4 !py-2.5 text-xs"
+                                        class="aq-button-secondary inline-flex items-center justify-center !px-4 !py-2.5 min-h-[42px]"
                                         @click="navigator.clipboard.writeText($refs.temporaryPassword.value).then(() => copied = true).catch(() => copied = false)"
                                         x-text="copied ? 'Copied' : 'Copy Password'"></button>
                             </div>
@@ -71,11 +71,7 @@
                     <p class="mt-1 break-all text-xs leading-5 text-slate-500">{{ $employee->email }}</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <span @class([
-                        'inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold',
-                        'bg-emerald-50 text-emerald-700' => $employee->isActive(),
-                        'bg-slate-100 text-slate-600' => ! $employee->isActive(),
-                    ])>{{ $employee->status?->label() ?? 'Unknown' }}</span>
+                    <x-status-badge :status="$employee->status" :label="$employee->status?->label() ?? 'Unknown'" />
                     @if ($isOwnAccount)
                         <span class="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">Your Account</span>
                     @endif
@@ -108,7 +104,7 @@
 
         {{-- Personal information --}}
         <section class="aq-card p-4 sm:p-5">
-            <h2 class="text-sm font-bold text-slate-800">Personal Information</h2>
+            <h2 class="text-base font-semibold text-slate-900">Personal Information</h2>
             <p class="mt-1 text-xs leading-5 text-slate-500">Update the employee's official personal and contact details.</p>
 
             <form method="POST" action="{{ route('users.update', $employee) }}" class="mt-4 space-y-4">
@@ -116,70 +112,70 @@
                 @method('PATCH')
 
                 <div>
-                    <label for="employee_number" class="aq-label mb-1.5 block text-xs">Employee Number</label>
+                    <label for="employee_number" class="aq-label mb-1.5 block">Employee Number</label>
                     <input id="employee_number" type="text" value="{{ $employee->employee_number }}" readonly
-                           class="aq-input w-full max-w-sm bg-slate-50 text-xs">
+                           class="aq-input w-full max-w-sm bg-slate-50">
                     <p class="mt-1.5 text-xs text-slate-500">Employee numbers are permanent and cannot be changed.</p>
                 </div>
 
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
                     <div>
-                        <label for="first_name" class="aq-label mb-1.5 block text-xs">First Name <span class="text-red-600">*</span></label>
+                        <label for="first_name" class="aq-label mb-1.5 block">First Name <span class="text-red-600">*</span></label>
                         <input id="first_name" name="first_name" type="text"
                                value="{{ old('first_name', $employee->first_name) }}" maxlength="100"
-                               class="aq-input w-full text-xs" required>
+                               class="aq-input w-full" required>
                         @error('first_name') <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p> @enderror
                     </div>
                     <div>
-                        <label for="middle_name" class="aq-label mb-1.5 block text-xs">Middle Name</label>
+                        <label for="middle_name" class="aq-label mb-1.5 block">Middle Name</label>
                         <input id="middle_name" name="middle_name" type="text"
                                value="{{ old('middle_name', $employee->middle_name) }}" maxlength="100"
-                               class="aq-input w-full text-xs">
+                               class="aq-input w-full">
                         @error('middle_name') <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p> @enderror
                     </div>
                     <div>
-                        <label for="last_name" class="aq-label mb-1.5 block text-xs">Last Name <span class="text-red-600">*</span></label>
+                        <label for="last_name" class="aq-label mb-1.5 block">Last Name <span class="text-red-600">*</span></label>
                         <input id="last_name" name="last_name" type="text"
                                value="{{ old('last_name', $employee->last_name) }}" maxlength="100"
-                               class="aq-input w-full text-xs" required>
+                               class="aq-input w-full" required>
                         @error('last_name') <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p> @enderror
                     </div>
                 </div>
 
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div>
-                        <label for="email" class="aq-label mb-1.5 block text-xs">Email Address <span class="text-red-600">*</span></label>
+                        <label for="email" class="aq-label mb-1.5 block">Email Address <span class="text-red-600">*</span></label>
                         <input id="email" name="email" type="email" value="{{ old('email', $employee->email) }}"
-                               maxlength="255" class="aq-input w-full text-xs" required>
+                               maxlength="255" class="aq-input w-full" required>
                         <p class="mt-1.5 text-xs leading-5 text-slate-500">
                             Changing the email invalidates existing password reset tokens and employee database sessions.
                         </p>
                         @error('email') <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p> @enderror
                     </div>
                     <div>
-                        <label for="contact_number" class="aq-label mb-1.5 block text-xs">Contact Number</label>
+                        <label for="contact_number" class="aq-label mb-1.5 block">Contact Number</label>
                         <input id="contact_number" name="contact_number" type="tel"
                                value="{{ old('contact_number', $employee->contact_number) }}" maxlength="20" placeholder="09171234567 or +639171234567"
-                               class="aq-input w-full text-xs">
+                               class="aq-input w-full">
                         @error('contact_number') <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p> @enderror
                     </div>
                 </div>
 
                 <div>
-                    <label for="personal_reason" class="aq-label mb-1.5 block text-xs">Reason for personal information change (required)</label>
+                    <label for="personal_reason" class="aq-label mb-1.5 block">Reason for personal information change (required)</label>
                     <textarea id="personal_reason" name="reason" required maxlength="2000" rows="2"
-                              class="aq-input w-full text-xs"></textarea>
+                              class="aq-input w-full"></textarea>
                     @error('reason') <p class="text-xs text-red-700">{{ $message }}</p> @enderror
                 </div>
                 <div class="flex justify-end border-t border-slate-100 pt-4">
-                    <button type="submit" class="aq-button-primary">Save Personal Information</button>
+                    <button type="submit" class="aq-button-primary min-h-[42px]">Save Personal Information</button>
                 </div>
             </form>
         </section>
 
         {{-- Role and designation management --}}
         <section class="aq-card p-4 sm:p-5">
-            <h2 class="text-sm font-bold text-slate-800">Role and Designation</h2>
+            <h2 class="text-base font-semibold text-slate-900">Role and Designation</h2>
             <p class="mt-1 text-xs leading-5 text-slate-500">Manage the employee's authorized system responsibilities.</p>
 
             @if ($isOwnAccount)
@@ -195,8 +191,8 @@
 
                     <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                         <div>
-                            <label for="role" class="aq-label mb-1.5 block text-xs">System Role</label>
-                            <select id="role" name="role" x-model="role" class="aq-input w-full text-xs" required>
+                            <label for="role" class="aq-label mb-1.5 block">System Role</label>
+                            <select id="role" name="role" x-model="role" class="aq-input w-full" required>
                                 @foreach ($roles as $availableRole)
                                     <option value="{{ $availableRole->value }}"
                                             @selected(old('role', $employee->role?->value) === $availableRole->value)>
@@ -206,8 +202,8 @@
                             </select>
                         </div>
                         <div x-show="role === 'STAFF'" x-cloak>
-                            <label for="designation" class="aq-label mb-1.5 block text-xs">Staff Designation</label>
-                            <select id="designation" name="designation" class="aq-input w-full text-xs"
+                            <label for="designation" class="aq-label mb-1.5 block">Staff Designation</label>
+                            <select id="designation" name="designation" class="aq-input w-full"
                                     :disabled="role !== 'STAFF'" :required="role === 'STAFF'">
                                 <option value="">Select a designation</option>
                                 @foreach ($designations as $designation)
@@ -221,9 +217,9 @@
                     </div>
 
                     <div>
-                        <label for="role_reason" class="aq-label mb-1.5 block text-xs">Reason for Assignment Change <span class="text-red-600">*</span></label>
+                        <label for="role_reason" class="aq-label mb-1.5 block">Reason for Assignment Change <span class="text-red-600">*</span></label>
                         <textarea id="role_reason" name="reason" rows="3" maxlength="2000"
-                                  class="aq-input w-full text-xs"
+                                  class="aq-input w-full"
                                   placeholder="Explain why this assignment must be changed." required></textarea>
                     </div>
 
@@ -233,7 +229,7 @@
                     </div>
 
                     <div class="flex justify-end border-t border-slate-100 pt-4">
-                        <button type="submit" class="aq-button-primary">Update Assignment</button>
+                        <button type="submit" class="aq-button-primary min-h-[42px]">Update Assignment</button>
                     </div>
                 </form>
             @endif
@@ -241,7 +237,7 @@
 
         {{-- Account status management --}}
         <section class="aq-card p-4 sm:p-5">
-            <h2 class="text-sm font-bold text-slate-800">Account Status</h2>
+            <h2 class="text-base font-semibold text-slate-900">Account Status</h2>
             <p class="mt-1 text-xs leading-5 text-slate-500">Control whether the employee may access AQUORA.</p>
 
             @if ($isOwnAccount)
@@ -274,17 +270,17 @@
                     @endif
 
                     <div>
-                        <label for="status_reason" class="aq-label mb-1.5 block text-xs">Reason for Status Change <span class="text-red-600">*</span></label>
+                        <label for="status_reason" class="aq-label mb-1.5 block">Reason for Status Change <span class="text-red-600">*</span></label>
                         <textarea id="status_reason" name="reason" rows="3" maxlength="2000"
-                                  class="aq-input w-full text-xs"
+                                  class="aq-input w-full"
                                   placeholder="Explain why the account status must be changed." required></textarea>
                     </div>
 
                     <div class="flex justify-end border-t border-slate-100 pt-4">
                         @if ($employee->isActive())
-                            <button type="submit" class="aq-button-danger">Deactivate Account</button>
+                            <button type="submit" class="aq-button-danger min-h-[42px]">Deactivate Account</button>
                         @else
-                            <button type="submit" class="aq-button-primary">Activate Account</button>
+                            <button type="submit" class="aq-button-primary min-h-[42px]">Activate Account</button>
                         @endif
                     </div>
                 </form>
@@ -293,7 +289,7 @@
 
         {{-- Password administration --}}
         <section class="aq-card p-4 sm:p-5">
-            <h2 class="text-sm font-bold text-slate-800">Password Administration</h2>
+            <h2 class="text-base font-semibold text-slate-900">Password Administration</h2>
             <p class="mt-1 text-xs leading-5 text-slate-500">
                 Issue a new temporary password when an employee requires account recovery.
             </p>
@@ -325,15 +321,15 @@
                     </div>
 
                     <div>
-                        <label for="password_reason" class="aq-label mb-1.5 block text-xs">Reason for Password Reset <span class="text-red-600">*</span></label>
+                        <label for="password_reason" class="aq-label mb-1.5 block">Reason for Password Reset <span class="text-red-600">*</span></label>
                         <textarea id="password_reason" name="reason" rows="3" maxlength="2000"
-                                  class="aq-input w-full text-xs"
+                                  class="aq-input w-full"
                                   placeholder="Explain why a new temporary password is required." required></textarea>
                     </div>
 
                     <div class="flex justify-end border-t border-slate-100 pt-4">
                         <button type="submit"
-                                class="aq-button-danger disabled:cursor-not-allowed disabled:opacity-50"
+                                class="aq-button-danger disabled:cursor-not-allowed disabled:opacity-50 min-h-[42px]"
                                 :disabled="submitting">
                             <span x-text="submitting ? 'Resetting Password...' : 'Generate Temporary Password'">
                                 Generate Temporary Password
@@ -354,7 +350,7 @@
         </div>
 
         <div class="flex justify-end">
-            <a href="{{ route('users.index') }}" class="aq-button-secondary text-xs">Return to Employee Directory</a>
+            <a href="{{ route('users.index') }}" class="aq-button-secondary min-h-[42px]">Return to Employee Directory</a>
         </div>
     </div>
 </x-app-layout>

@@ -17,14 +17,14 @@
 
     <div class="space-y-5">
         <header>
-            <h1 class="text-xl font-bold tracking-tight text-slate-900">System Settings</h1>
-            <p class="mt-1 text-xs text-slate-500">Review water service settings and set the payment period for new bills.</p>
+            <h1 class="aq-page-title">System Settings</h1>
+            <p class="mt-1 text-sm text-slate-500">Review water service settings and set the payment period for new bills.</p>
         </header>
 
         <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5">
                 <div>
-                    <h2 class="text-sm font-bold text-slate-800">Payment Configuration</h2>
+                    <h2 class="text-base font-semibold text-slate-900">Payment Configuration</h2>
                     <p class="mt-1 text-xs text-slate-600">Changes apply only to newly issued bills. Existing due dates stay the same.</p>
                 </div>
                 @if ($payment)
@@ -43,17 +43,17 @@
                     @enderror
                     <div class="grid gap-4 md:grid-cols-3">
                         <div>
-                            <label for="days" class="aq-label mb-2 block text-xs">Payment allowance (calendar days)</label>
+                            <label for="days" class="aq-label mb-2 block">Payment allowance (calendar days)</label>
                             <input id="days" type="number" name="setting_value" min="1" step="1" required
                                    value="{{ is_scalar(old('setting_value', $payment->setting_value)) ? old('setting_value', $payment->setting_value) : '' }}"
-                                   class="aq-input w-full text-xs">
+                                   class="aq-input w-full">
                             @error('setting_value')
                                 <p role="alert" class="mt-1 text-xs text-red-700">{{ $message }}</p>
                             @enderror
                         </div>
                         <div class="md:col-span-2">
-                            <label for="reason" class="aq-label mb-2 block text-xs">Reason for change (optional)</label>
-                            <input id="reason" name="reason" type="text" class="aq-input w-full text-xs"
+                            <label for="reason" class="aq-label mb-2 block">Reason for change (optional)</label>
+                            <input id="reason" name="reason" type="text" class="aq-input w-full"
                                    placeholder="Recorded in the audit log when the value changes"
                                    value="{{ is_string(old('reason')) ? old('reason') : '' }}">
                             @error('reason')
@@ -70,7 +70,7 @@
                                 No administrator changes recorded.
                             @endif
                         </p>
-                        <button type="submit" class="aq-button-primary text-xs">Save Changes</button>
+                        <button type="submit" class="aq-button-primary min-h-[42px]">Save Changes</button>
                     </div>
                 </form>
             @else
@@ -82,7 +82,7 @@
             @foreach ($groups as $title => $fields)
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex items-center justify-between gap-2 border-b border-slate-100 p-5">
-                        <h2 class="text-sm font-bold text-slate-800">{{ $title }}</h2>
+                        <h2 class="text-base font-semibold text-slate-900">{{ $title }}</h2>
                         <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">Read-only</span>
                     </div>
                     <dl class="divide-y divide-slate-100 px-5">

@@ -5,16 +5,16 @@
         {{-- PAGE HEADER --}}
         <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <div>
-                <h1 class="text-xl font-bold tracking-tight text-slate-900">
+                <h1 class="aq-page-title">
                     Add Employee
                 </h1>
-                <p class="mt-1 text-xs text-slate-500">
+                <p class="mt-1 text-sm text-slate-500">
                     Create an employee account and assign the appropriate system access.
                 </p>
             </div>
 
             <a href="{{ route('users.index') }}"
-               class="aq-button-secondary inline-flex items-center justify-center gap-2 text-xs">
+               class="aq-button-secondary inline-flex items-center justify-center gap-2 min-h-[42px]">
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
                 </svg>
@@ -34,7 +34,7 @@
             <section class="aq-card overflow-hidden">
 
                 <div class="border-b border-slate-100 px-5 py-4">
-                    <h2 class="text-sm font-bold text-slate-800">
+                    <h2 class="text-base font-semibold text-slate-900">
                         Personal Information
                     </h2>
                     <p class="mt-1 text-xs text-slate-500">
@@ -48,7 +48,7 @@
 
                         {{-- FIRST NAME --}}
                         <div>
-                            <label for="first_name" class="aq-label mb-1.5 block text-xs">
+                            <label for="first_name" class="aq-label mb-1.5 block">
                                 First Name <span class="text-red-600">*</span>
                             </label>
 
@@ -59,7 +59,7 @@
                                 value="{{ old('first_name') }}"
                                 maxlength="100"
                                 autocomplete="given-name"
-                                class="aq-input w-full text-xs"
+                                class="aq-input w-full"
                                 required
                             >
 
@@ -70,7 +70,7 @@
 
                         {{-- MIDDLE NAME --}}
                         <div>
-                            <label for="middle_name" class="aq-label mb-1.5 block text-xs">
+                            <label for="middle_name" class="aq-label mb-1.5 block">
                                 Middle Name
                             </label>
 
@@ -81,7 +81,7 @@
                                 value="{{ old('middle_name') }}"
                                 maxlength="100"
                                 autocomplete="additional-name"
-                                class="aq-input w-full text-xs"
+                                class="aq-input w-full"
                             >
 
                             @error('middle_name')
@@ -91,7 +91,7 @@
 
                         {{-- LAST NAME --}}
                         <div>
-                            <label for="last_name" class="aq-label mb-1.5 block text-xs">
+                            <label for="last_name" class="aq-label mb-1.5 block">
                                 Last Name <span class="text-red-600">*</span>
                             </label>
 
@@ -102,7 +102,7 @@
                                 value="{{ old('last_name') }}"
                                 maxlength="100"
                                 autocomplete="family-name"
-                                class="aq-input w-full text-xs"
+                                class="aq-input w-full"
                                 required
                             >
 
@@ -117,7 +117,7 @@
 
                         {{-- EMAIL --}}
                         <div>
-                            <label for="email" class="aq-label mb-1.5 block text-xs">
+                            <label for="email" class="aq-label mb-1.5 block">
                                 Email Address <span class="text-red-600">*</span>
                             </label>
 
@@ -128,7 +128,7 @@
                                 value="{{ old('email') }}"
                                 maxlength="255"
                                 autocomplete="off"
-                                class="aq-input w-full text-xs"
+                                class="aq-input w-full"
                                 placeholder="employee@example.com"
                                 required
                             >
@@ -144,7 +144,7 @@
 
                         {{-- CONTACT NUMBER --}}
                         <div>
-                            <label for="contact_number" class="aq-label mb-1.5 block text-xs">
+                            <label for="contact_number" class="aq-label mb-1.5 block">
                                 Contact Number
                             </label>
 
@@ -155,7 +155,7 @@
                                 value="{{ old('contact_number') }}"
                                 maxlength="20"
                                 autocomplete="tel"
-                                class="aq-input w-full text-xs"
+                                class="aq-input w-full"
                                 placeholder="09171234567 or +639171234567"
                             >
 
@@ -172,7 +172,7 @@
             <section class="aq-card overflow-hidden">
 
                 <div class="border-b border-slate-100 px-5 py-4">
-                    <h2 class="text-sm font-bold text-slate-800">
+                    <h2 class="text-base font-semibold text-slate-900">
                         Role and Designation
                     </h2>
                     <p class="mt-1 text-xs text-slate-500">
@@ -186,7 +186,7 @@
 
                         {{-- SYSTEM ROLE --}}
                         <div>
-                            <label for="role" class="aq-label mb-1.5 block text-xs">
+                            <label for="role" class="aq-label mb-1.5 block">
                                 System Role <span class="text-red-600">*</span>
                             </label>
 
@@ -194,7 +194,7 @@
                                 id="role"
                                 name="role"
                                 x-model="role"
-                                class="aq-input w-full text-xs"
+                                class="aq-input w-full"
                                 required
                             >
                                 @foreach ($roles as $availableRole)
@@ -215,14 +215,14 @@
                         {{-- STAFF DESIGNATION --}}
                         <div x-show="role === 'STAFF'">
 
-                            <label for="designation" class="aq-label mb-1.5 block text-xs">
+                            <label for="designation" class="aq-label mb-1.5 block">
                                 Staff Designation <span class="text-red-600">*</span>
                             </label>
 
                             <select
                                 id="designation"
                                 name="designation"
-                                class="aq-input w-full text-xs"
+                                class="aq-input w-full"
                                 :disabled="role !== 'STAFF'"
                                 :required="role === 'STAFF'"
                             >
@@ -279,7 +279,7 @@
             <section class="aq-card overflow-hidden">
 
                 <div class="border-b border-slate-100 px-5 py-4">
-                    <h2 class="text-sm font-bold text-slate-800">
+                    <h2 class="text-base font-semibold text-slate-900">
                         Account Information
                     </h2>
                     <p class="mt-1 text-xs text-slate-500">
@@ -313,10 +313,7 @@
                                 Initial Account Status
                             </p>
                             <div class="mt-2">
-                                <span class="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-[11px] font-semibold leading-none text-emerald-700">
-                                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-                                    Active
-                                </span>
+                                <x-status-badge status="ACTIVE" label="Active" />
                             </div>
                         </div>
 
@@ -380,13 +377,13 @@
             <div class="flex flex-wrap items-center justify-end gap-2">
 
                 <a href="{{ route('users.index') }}"
-                   class="aq-button-secondary inline-flex items-center justify-center !px-4 !py-2.5 text-xs">
+                   class="aq-button-secondary inline-flex items-center justify-center !px-4 !py-2.5 min-h-[42px]">
                     Cancel
                 </a>
 
                 <button
                     type="submit"
-                    class="aq-button-primary inline-flex items-center justify-center gap-2 !px-4 !py-2.5 text-xs disabled:cursor-not-allowed disabled:opacity-50"
+                    class="aq-button-primary inline-flex items-center justify-center gap-2 !px-4 !py-2.5 disabled:cursor-not-allowed disabled:opacity-50 min-h-[42px]"
                     :disabled="submitting"
                 >
                     <svg x-show="!submitting" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">

@@ -61,10 +61,10 @@
     <div class="mx-auto w-full max-w-none space-y-4">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <h1 class="text-xl font-bold tracking-tight text-slate-900">Activity Details</h1>
-                <p class="mt-1 text-xs text-slate-500">Review the recorded event and its associated information.</p>
+                <h1 class="aq-page-title">Activity Details</h1>
+                <p class="mt-1 text-sm text-slate-500">Review the recorded event and its associated information.</p>
             </div>
-            <a href="{{ route('activity-logs.index') }}" class="aq-button-secondary inline-flex items-center gap-2 text-xs">
+            <a href="{{ route('activity-logs.index') }}" class="aq-button-secondary inline-flex items-center gap-2 min-h-[42px]">
                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="m15 18-6-6 6-6"/>
                 </svg>
@@ -130,7 +130,7 @@
             @foreach ([['title' => 'Previous Values', 'description' => 'Data recorded before the action.', 'values' => $activity->old_values, 'empty' => 'No previous values were recorded.'], ['title' => 'Updated Values', 'description' => 'Data recorded after the action.', 'values' => $activity->new_values, 'empty' => 'No updated values were recorded.']] as $valueSection)
                 <section class="aq-card overflow-hidden">
                     <div class="border-b border-slate-100 px-4 py-3">
-                        <h2 class="text-sm font-bold text-slate-800">{{ $valueSection['title'] }}</h2>
+                        <h2 class="text-base font-semibold text-slate-900">{{ $valueSection['title'] }}</h2>
                         <p class="mt-1 text-xs text-slate-500">{{ $valueSection['description'] }}</p>
                     </div>
 

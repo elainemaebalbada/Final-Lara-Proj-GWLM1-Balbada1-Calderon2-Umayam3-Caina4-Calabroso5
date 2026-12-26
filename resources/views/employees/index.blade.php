@@ -10,16 +10,16 @@
         {{-- PAGE HEADER --}}
         <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <div>
-                <h1 class="text-xl font-bold tracking-tight text-slate-900">
+                <h1 class="aq-page-title">
                     Employee Management
                 </h1>
-                <p class="mt-1 text-xs text-slate-500">
+                <p class="mt-1 text-sm text-slate-500">
                     Manage employee accounts, assignments, and access to AQUORA.
                 </p>
             </div>
 
             <a href="{{ route('users.create') }}"
-               class="inline-flex items-center justify-center gap-2 rounded-lg bg-[#117c70] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#0e665d]">
+               class="aq-button-primary gap-2 shadow-sm transition min-h-[42px]">
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m-7-7h14"/>
                 </svg>
@@ -61,17 +61,17 @@
                         x-ref="temporaryPassword"
                         readonly
                         autocomplete="off"
-                        class="aq-input min-w-0 flex-1 font-mono text-xs"
+                        class="aq-input min-w-0 flex-1 font-mono"
                     >
 
                     <button type="button"
-                            class="aq-button-secondary text-xs"
+                            class="aq-button-secondary min-h-[42px]"
                             @click="visible = !visible"
                             x-text="visible ? 'Hide' : 'Show'">
                     </button>
 
                     <button type="button"
-                            class="aq-button-primary text-xs"
+                            class="aq-button-primary min-h-[42px]"
                             @click="navigator.clipboard.writeText($refs.temporaryPassword.value).then(() => copied = true).catch(() => copied = false)"
                             x-text="copied ? 'Copied!' : 'Copy Password'">
                     </button>
@@ -82,8 +82,8 @@
         {{-- SEARCH AND FILTERS --}}
         <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
 
-            <div class="border-b border-slate-100 px-5 py-5">
-                <h2 class="text-sm font-bold text-slate-800">
+            <div class="border-b border-slate-100 px-4 py-3 sm:px-5">
+                <h2 class="text-base font-semibold text-slate-900">
                     Search and Filter Employees
                 </h2>
                 <p class="mt-1 text-xs text-slate-500">
@@ -91,72 +91,74 @@
                 </p>
             </div>
 
-            <form method="GET"
-                  action="{{ route('users.index') }}"
-                  class="grid grid-cols-1 items-end gap-3 p-5 md:grid-cols-2 xl:grid-cols-4">
+            <x-compact-filters>
+                <form method="GET"
+                      action="{{ route('users.index') }}"
+                      class="aq-filters aq-filters--employees">
 
-                <div>
-                    <label for="search" class="aq-label mb-2 block text-xs">
-                        Search
-                    </label>
+                    <div>
+                        <label for="search" class="aq-label">
+                            Search
+                        </label>
 
-                    <input
-                        id="search"
-                        name="search"
-                        type="search"
-                        value="{{ request('search') }}"
-                        placeholder="Employee number, name, or email"
-                        class="aq-input w-full text-xs"
-                    >
-                </div>
+                        <input
+                            id="search"
+                            name="search"
+                            type="search"
+                            value="{{ request('search') }}"
+                            placeholder="Employee number, name, or email"
+                            class="aq-input w-full"
+                        >
+                    </div>
 
-                <div>
-                    <label for="role" class="aq-label mb-2 block text-xs">
-                        System Role
-                    </label>
+                    <div>
+                        <label for="role" class="aq-label">
+                            System Role
+                        </label>
 
-                    <select id="role" name="role" class="aq-input w-full text-xs">
-                        <option value="">All Roles</option>
+                        <select id="role" name="role" class="aq-input w-full">
+                            <option value="">All Roles</option>
 
-                        @foreach ($roles as $role)
-                            <option value="{{ $role->value }}"
-                                @selected(request('role') === $role->value)>
-                                {{ $role->label() }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
+                            @foreach ($roles as $role)
+                                <option value="{{ $role->value }}"
+                                    @selected(request('role') === $role->value)>
+                                    {{ $role->label() }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
 
-                <div>
-                    <label for="status" class="aq-label mb-2 block text-xs">
-                        Account Status
-                    </label>
+                    <div>
+                        <label for="status" class="aq-label">
+                            Account Status
+                        </label>
 
-                    <select id="status" name="status" class="aq-input w-full text-xs">
-                        <option value="">All Statuses</option>
+                        <select id="status" name="status" class="aq-input w-full">
+                            <option value="">All Statuses</option>
 
-                        @foreach ($statuses as $status)
-                            <option value="{{ $status->value }}"
-                                @selected(request('status') === $status->value)>
-                                {{ $status->label() }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
+                            @foreach ($statuses as $status)
+                                <option value="{{ $status->value }}"
+                                    @selected(request('status') === $status->value)>
+                                    {{ $status->label() }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
 
-                <div class="flex items-end gap-2">
-                    <button type="submit"
-                            class="aq-button-primary flex !h-[42px] !min-h-[42px] !max-h-[42px] flex-1 items-center justify-center !py-0 text-xs leading-none">
-                        Apply Filters
-                    </button>
+                    <div class="aq-filter-actions">
+                        <button type="submit"
+                                class="aq-button-primary">
+                            Apply Filters
+                        </button>
 
-                    <a href="{{ route('users.index') }}"
-                       class="aq-button-secondary flex !h-[42px] !min-h-[42px] !max-h-[42px] flex-1 items-center justify-center !py-0 text-xs leading-none text-center">
-                        Reset
-                    </a>
-                </div>
+                        <a href="{{ route('users.index') }}"
+                           class="aq-button-secondary">
+                            Reset
+                        </a>
+                    </div>
 
-            </form>
+                </form>
+            </x-compact-filters>
         </section>
 
         {{-- EMPLOYEE DIRECTORY --}}
@@ -164,7 +166,7 @@
 
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-5">
                 <div>
-                    <h2 class="text-sm font-bold text-slate-800">
+                    <h2 class="text-base font-semibold text-slate-900">
                         Employee Directory
                     </h2>
                     <p class="mt-1 text-xs text-slate-500">
@@ -247,19 +249,7 @@
 
                                 <td class="px-4 py-4">
                                     <div class="flex flex-col items-start gap-1.5">
-                                        <span @class([
-                                            'inline-flex min-w-[88px] items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-[11px] font-semibold leading-none',
-                                            'bg-emerald-50 text-emerald-700' => $employee->isActive(),
-                                            'bg-slate-100 text-slate-600' => ! $employee->isActive(),
-                                        ])>
-                                            <span @class([
-                                                'h-1.5 w-1.5 shrink-0 rounded-full',
-                                                'bg-emerald-500' => $employee->isActive(),
-                                                'bg-slate-400' => ! $employee->isActive(),
-                                            ])></span>
-
-                                            {{ $employee->status?->label() ?? 'Unknown' }}
-                                        </span>
+                                        <x-status-badge :status="$employee->status" :label="$employee->status?->label() ?? 'Unknown'" />
 
                                         @if ($employee->requiresPasswordChange())
                                             <span class="text-[10px] font-medium text-amber-700">
