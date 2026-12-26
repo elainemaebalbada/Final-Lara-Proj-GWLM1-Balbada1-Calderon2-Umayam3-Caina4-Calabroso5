@@ -207,6 +207,7 @@ class EmployeeControllerTest extends TestCase
 
         $this->actingAs($admin)
             ->patch(route('users.update', $employee), [
+                'reason' => 'Verified employee record',
                 'first_name' => 'Updated',
                 'middle_name' => 'Santos',
                 'last_name' => 'Employee',

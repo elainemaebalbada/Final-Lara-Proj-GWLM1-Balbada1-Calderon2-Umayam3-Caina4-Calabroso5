@@ -176,6 +176,12 @@
                     </div>
                 </div>
 
+                <div>
+                    <label for="personal_reason" class="aq-label mb-1.5 block text-xs">Reason for personal information change (required)</label>
+                    <textarea id="personal_reason" name="reason" required maxlength="2000" rows="2"
+                              class="aq-input w-full text-xs"></textarea>
+                    @error('reason') <p class="text-xs text-red-700">{{ $message }}</p> @enderror
+                </div>
                 <div class="flex justify-end border-t border-slate-100 pt-4">
                     <button type="submit" class="aq-button-primary">Save Personal Information</button>
                 </div>

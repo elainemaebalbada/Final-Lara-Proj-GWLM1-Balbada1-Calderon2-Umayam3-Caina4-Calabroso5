@@ -100,6 +100,20 @@ class EmployeeManagementService
             $actor = $this->authorizeAdministrator($actor);
             $employee = $this->findEmployee($employeeId);
 
+            $reason = Validator::make($attributes, [
+                'reason' => ['required', 'string'],
+            ])->validate()['reason'];
+            $reason = $this->validateReason($reason);
+
+            // Profile edits cannot change the login email. Use the locked record
+            // for omitted fields so an unrelated edit preserves their values.
+            $attributes += $employee->only([
+                'middle_name', 'contact_number',
+            ]);
+            if ($actor->is($employee) && ! array_key_exists('email', $attributes)) {
+                $attributes['email'] = $employee->email;
+            }
+
             $validated = $this->validatePersonalInformation(
                 $attributes,
                 $employee
@@ -151,6 +165,7 @@ class EmployeeManagementService
                 ),
                 oldValues: $oldValues,
                 newValues: $this->auditSnapshot($employee),
+                reason: $reason,
                 ipAddress: $ipAddress,
             );
 
@@ -636,7 +651,7 @@ class EmployeeManagementService
         }
     }
 
-    private function lockEmployeeManagement(): void
+    public function lockEmployeeManagement(): void
     {
         if (DB::connection()->getDriverName() === 'pgsql') {
             DB::select(

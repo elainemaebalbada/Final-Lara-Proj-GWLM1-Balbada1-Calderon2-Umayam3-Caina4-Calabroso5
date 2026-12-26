@@ -311,6 +311,7 @@ class EmployeeManagementServiceTest extends TestCase
             $this->admin,
             $employee->id,
             $this->employeeAttributes([
+                'reason' => 'Verified employee record',
                 'first_name' => 'Pedro',
                 'email' => $employee->email,
             ])
@@ -332,6 +333,7 @@ class EmployeeManagementServiceTest extends TestCase
             $this->admin,
             $employee->id,
             $this->employeeAttributes([
+                'reason' => 'Verified employee record',
                 'email' => 'updated@aquora.test',
             ])
         );
@@ -354,6 +356,7 @@ class EmployeeManagementServiceTest extends TestCase
             $this->admin,
             $employee->id,
             $this->employeeAttributes([
+                'reason' => 'Verified employee record',
                 'email' => 'updated@aquora.test',
             ])
         );
@@ -371,6 +374,7 @@ class EmployeeManagementServiceTest extends TestCase
             $this->admin,
             $employee->id,
             $this->employeeAttributes([
+                'reason' => 'Verified employee record',
                 'email' => $employee->email,
                 'role' => 'ADMIN',
                 'designation' => null,
@@ -677,6 +681,7 @@ class EmployeeManagementServiceTest extends TestCase
             $this->admin,
             $employee->id,
             $this->employeeAttributes([
+                'reason' => 'Verified employee record',
                 'email' => $employee->email,
             ])
         );
@@ -836,6 +841,7 @@ class EmployeeManagementServiceTest extends TestCase
                 $this->admin,
                 $employee->id,
                 $this->employeeAttributes([
+                    'reason' => 'Verified employee record',
                     'first_name' => 'Pedro',
                     'email' => $employee->email,
                 ])

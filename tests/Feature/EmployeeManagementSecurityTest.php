@@ -43,6 +43,7 @@ class EmployeeManagementSecurityTest extends TestCase
             $this->admin,
             $employee->id,
             [
+                'reason' => 'Verified employee record',
                 'first_name' => $employee->first_name,
                 'middle_name' => $employee->middle_name,
                 'last_name' => $employee->last_name,
@@ -88,6 +89,7 @@ class EmployeeManagementSecurityTest extends TestCase
             $this->admin,
             $employee->id,
             [
+                'reason' => 'Verified employee record',
                 'first_name' => $employee->first_name,
                 'middle_name' => $employee->middle_name,
                 'last_name' => $employee->last_name,
@@ -123,6 +125,7 @@ class EmployeeManagementSecurityTest extends TestCase
             $this->admin,
             $employee->id,
             [
+                'reason' => 'Verified employee record',
                 'first_name' => 'Updated',
                 'middle_name' => $employee->middle_name,
                 'last_name' => $employee->last_name,
