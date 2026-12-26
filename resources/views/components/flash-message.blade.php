@@ -7,21 +7,26 @@
     ];
 @endphp
 
-<div {{ $attributes->merge(['class' => 'space-y-3 no-print']) }}>
+<div {{ $attributes->merge(['class' => 'space-y-2 no-print']) }}>
     @foreach ($messages as $type => $classes)
         @if (session()->has($type))
             <div x-data="{ visible: true }"
                  x-show="visible"
                  role="{{ $type === 'error' ? 'alert' : 'status' }}"
-                 class="flex items-start justify-between gap-4
-                        rounded-lg border p-4 text-sm {{ $classes }}">
+                 class="flex items-center justify-between gap-3
+                        rounded-lg border px-3 py-2.5
+                        text-xs leading-5 {{ $classes }}">
 
-                <p>{{ session($type) }}</p>
+                <p class="min-w-0">
+                    {{ session($type) }}
+                </p>
 
                 <button type="button"
                         @click="visible = false"
                         aria-label="Dismiss notification"
-                        class="shrink-0 font-semibold">
+                        class="shrink-0 rounded px-1 text-xs
+                               font-semibold leading-none
+                               opacity-70 transition hover:opacity-100">
                     &times;
                 </button>
             </div>
@@ -31,13 +36,14 @@
     @if ($errors->any())
         <div role="alert"
              class="rounded-lg border border-red-200
-                    bg-red-50 p-4 text-sm text-red-800">
+                    bg-red-50 px-3 py-2.5
+                    text-xs leading-5 text-red-800">
 
             <p class="font-semibold">
                 Please correct the following errors:
             </p>
 
-            <ul class="mt-2 list-inside list-disc space-y-1">
+            <ul class="mt-1 list-inside list-disc space-y-0.5">
                 @foreach ($errors->all() as $error)
                     <li>{{ $error }}</li>
                 @endforeach
