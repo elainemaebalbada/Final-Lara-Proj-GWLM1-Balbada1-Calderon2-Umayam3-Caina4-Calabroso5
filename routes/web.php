@@ -1,8 +1,8 @@
-
 <?php
 
-use App\Http\Controllers\ConcessionaireController;
+use App\Http\Controllers\ClassificationHistoryController;
 use App\Http\Controllers\ConcessionaireClassificationController;
+use App\Http\Controllers\ConcessionaireController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
@@ -78,6 +78,12 @@ Route::middleware([
             ConcessionaireClassificationController::class,
             'toggleStatus',
         ])->name('classifications.toggle-status');
+
+        // Classification History
+        Route::get('/classification-history', [
+            ClassificationHistoryController::class,
+            'index',
+        ])->name('classifications.history');
 
     });
 
