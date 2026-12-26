@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AQUORA · Reports and analytics</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f9fb;color:#17283b;font:14px/1.5 "Segoe UI",system-ui,sans-serif}header{background:linear-gradient(112deg,#134e4a,#115e59 65%,#0f766e);color:white}
+main,.bar{max-width:1080px;margin:auto;padding:0 22px}.bar,.row,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.bar{height:70px}.brand{font-size:19px;font-weight:750;letter-spacing:2px}.tag{margin-left:auto;border:1px solid #ffffff66;padding:4px 12px;border-radius:20px;font-size:12px}h1{margin:27px 0 2px;letter-spacing:-.8px;font-size:26px}h2{font-size:17px;margin:0}p{margin:4px 0 12px;color:#52647a}nav{margin:16px 0 20px;border-bottom:1px solid #dbe4ea;gap:20px}button,input,select,textarea{font:inherit;border-radius:8px;padding:10px 14px;border:1px solid #c9d5de;background:white;color:inherit;max-width:100%;min-width:0}button{cursor:pointer;font-weight:600}button:hover{background:#ecfdf5}nav button{background:none;border:none;padding:11px 1px;border-radius:0;color:#516278;border-bottom:3px solid transparent}nav .active{color:#0f766e;border-color:#0d9488}.primary{background:#0f766e;color:white;border-color:#0f766e}.primary:hover{background:#115e59}
+section,article{background:white;border:1px solid #dfe7ee;border-radius:13px;box-shadow:0 2px 4px #102b3f06;padding:21px;margin-bottom:16px}.row{justify-content:space-between}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}small,label{color:#516278;font-size:13px}strong{display:block;font-size:22px;letter-spacing:-.4px;margin:4px 0;font-variant-numeric:tabular-nums}article:first-child{border-top:3px solid #0d9488}input,textarea,select{width:100%;margin-top:5px}input{text-align:right;font-variant-numeric:tabular-nums}input:focus,textarea:focus,select:focus{outline:2px solid #0d9488}label{display:block}table{border-collapse:collapse;width:100%;margin:16px 0;font-variant-numeric:tabular-nums}th,td{padding:12px;text-align:right;border-bottom:1px solid #e5edf2}th{font-size:12px;background:#f5f8fb;color:#52647a}td:first-child,th:first-child{text-align:left;font-weight:600}td input{width:136px;margin:0}b{font-weight:600}.ok,.warn,.info{border-radius:7px;padding:5px 9px;font-size:13px;display:inline-block}.ok{color:#116756;background:#e3f6ef}.warn{color:#93430f;background:#fff1db}.info{color:#36506d;background:#edf3fa}.message{display:block;padding:12px;margin:15px 0;overflow-wrap:anywhere}summary{cursor:pointer;color:#0f766e;font-weight:600}details{padding:9px 0}footer{color:#52647a;text-align:center;margin:20px 0 36px;font-size:13px} [hidden]{display:none!important}
+@media(max-width:720px){main,.bar{padding:0 14px}section,article{padding:14px}.grid{grid-template-columns:1fr;gap:8px}article{margin-bottom:0;display:flex;align-items:center;justify-content:space-between}strong{font-size:18px}.grid{margin-bottom:14px}nav{gap:12px;font-size:13px}h1{font-size:22px}thead{display:none}table,tbody,tr,td{display:block}tr{padding:8px 0;border-bottom:1px solid #dbe4ea}td{display:flex;align-items:center;justify-content:space-between;padding:5px 0;border:0}td:before{content:attr(data-label);font-weight:400;color:#52647a;font-size:12px}td:first-child:before{display:none}td:first-child{font-size:16px}.row{gap:8px}.tag{padding:4px 8px}}
+</style>
+<header><div class="bar"><svg width="29" height="36" viewBox="0 0 32 38" aria-hidden="true"><path fill="#99f6e4" d="M16 1C12 9 2 16 2 23a14 14 0 0 0 28 0C30 16 20 9 16 1"/><path fill="none" stroke="#115e59" stroke-width="3" d="M5 23Q11 18 16 23T27 23"/></svg><span class="brand">AQUORA</span><span class="tag">Sample data only</span></div></header>
+<main>
+<style>
+label{flex:1 1 140px}section.row{align-items:end}select{padding:11px}progress{accent-color:#0f766e;width:100%;height:10px}nav{gap:10px}td{overflow-wrap:anywhere}
+@media print{#result section{page-break-inside:avoid;break-inside:avoid-page}#result h2{page-break-after:avoid;break-after:avoid-page}button,nav,#filters{display:none}body,header{background:white;color:black}section,article{box-shadow:none}tr,article{break-inside:avoid}thead{display:table-header-group}table{display:table}tbody{display:table-row-group}tr{display:table-row}td{display:table-cell}td:before{display:none}}
+</style>
+<div class="row"><div><h1>Reports &amp; analytics</h1><p>Finance preview · Asia/Manila · PHP</p></div><div><button onclick="window.print()">Print report</button> <button class="primary" id="csv">Export CSV</button></div></div>
+<nav id="tabs"><button>Collections</button><button>Billing &amp; efficiency</button><button>Outstanding aging</button><button>Reconciliation</button></nav>
+<section class="row" id="filters">
+<label>From<input id="start" type="date" value="2026-12-01"></label>
+<label>Through<input id="end" type="date" value="2026-12-26"></label>
+<label>Collector<select id="who"><option value="">All collectors</option><option>Angela Cruz</option><option>Mark Garcia</option></select></label>
+<label>Channel<select id="method"><option value="">All channels</option><option>Cash</option><option>E-wallet</option><option>Bank transfer</option></select></label>
+<label id="period">Group by<select id="group"><option value="10">Day</option><option value="7">Month</option><option value="4">Year</option></select></label>
+<button onclick="location.reload()">Reset</button></section>
+<div id="result" aria-live="polite"></div>
+<footer>Standalone preview · Fictional records only · No database connection</footer>
+<script>
+const el=id=>document.getElementById(id), buttons=Array.from(el('tabs').children)
+const payments=[
+['2026-11-30','Mark Garcia','Cash',125050,0,'Reconciled'],
+['2026-12-05','Mark Garcia','Bank transfer',200000,0,'Reconciled'],
+['2026-12-12','Angela Cruz','Cash',100000,0,'Reconciled'],
+['2026-12-20','Mark Garcia','Bank transfer',0,15000,'Refund paid'],
+['2026-12-26','Angela Cruz','Cash',500000,0,'Pending'],
+['2026-12-26','Angela Cruz','E-wallet',250000,0,'Pending'],
+['2026-12-26','Angela Cruz','Bank transfer',150000,0,'Pending']]
+const bills=[['00001','2026-12-26',400000,0,0,210000],['00002','2026-12-01',250000,5000,0,200000],['00003','2026-11-15',300000,0,10000,250000],['00004','2026-10-05',220000,0,0,150000],['00005','2026-09-01',350000,0,0,200000],['00006','2026-12-15',275000,0,0,285050]]
+const sum=(a,f)=>a.reduce((s,r)=>s+f(r),0), money=n=>'₱'+(n/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
+let tab=0, output=[]
+function draw(){
+ const area=el('result'), flow=tab===0||tab===3
+ buttons.forEach((b,i)=>b.className=i===tab?'active':'')
+ el('filters').hidden=!flow
+ el('period').hidden=tab!==0
+ const [a,b,c,m,g]=['start','end','who','method','group'].map(k=>el(k).value)
+ const caption=buttons[tab].textContent+' · '+(flow?[a+' to '+b,c||'All collectors',m||'All channels'].join(' · '):'Fixed sample snapshot as of 26 Dec 2026')
+ area.innerHTML='<p></p>'
+ area.firstChild.textContent=caption
+ output=[['AQUORA · Sample only',caption]]
+ el('csv').disabled=false
+ function cards(entries){
+ output.push(...entries)
+ area.innerHTML+='<div class="grid">'+entries.map(([k,v])=>'<article><small>'+k+'</small><strong>'+v+'</strong></article>').join('')+'</div>'
+ }
+ function table(title,h,rows){
+ output.push([], [title],h,...rows)
+ area.innerHTML+='<section><h2>'+title+'</h2>'+(rows.length?'<table><thead><tr>'+h.map(k=>'<th>'+k+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map((v,i)=>'<td data-label="'+h[i]+'">'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'<p>No matching records.</p>')+'</section>'
+ }
+ if(flow){
+ if(!a||!b||a>b){area.innerHTML='<p class="warn message">Choose a valid start and end date in order.</p>';el('csv').disabled=true;return}
+ const rows=payments.filter(r=>r[0]>=a&&r[0]<=b&&(!c||r[1]===c)&&(!m||r[2]===m)&&(tab===0||r[3]))
+ const totals=x=>[sum(x,r=>r[3]),sum(x,r=>r[4]),sum(x,r=>r[3]-r[4])].map(money)
+ if(tab===0){
+ const names=['Gross valid collections','Completed refunds','Net collections']
+ cards(names.map((n,i)=>[n,totals(rows)[i]]))
+ area.innerHTML+='<p>Payments use collection dates. Refunds use actual disbursement dates and the original collector and channel.</p>'
+ for(const [title,key] of [['Period',r=>r[0].slice(0,+g)],['Collector',r=>r[1]],['Channel',r=>r[2]]]){
+ table('By '+title.toLowerCase(),[title,'Gross','Refunds','Net'],[...new Set(rows.map(key))].sort().map(k=>[k,...totals(rows.filter(r=>key(r)===k))]))
+ }
+ }else{
+ cards([['Gross collections',totals(rows)[0]],...['Reconciled','Pending'].map(s=>[s,totals(rows.filter(r=>r[5]===s))[0]])])
+ area.innerHTML+='<p>Gross valid payments only. Refunds appear separately in Collections.</p>'
+ }
+ table('Activity',['Date','Collector','Channel','Gross','Refund','Status'],rows.map(([d,u,t,x,y,s])=>[d,u,t,money(x),money(y),s]))
+ return
+ }
+ const net=r=>r[2]+r[3]-r[4],paid=r=>Math.min(net(r),r[5]),due=r=>net(r)-paid(r)
+ const total=sum(bills,net), settled=sum(bills,paid)
+ if(tab===1){
+ cards([['Net billed',money(total)],['Applied to bills',money(settled)],['Collection efficiency',total?(Math.round(settled*10000/total)/100).toFixed(2)+'%':'N/A']])
+ area.innerHTML+='<p>Settlements are capped at each bill’s net payable amount. This snapshot includes earlier periods.</p>'
+ table('Billing summary',['Measure','Amount'],['Original billed','Debit adjustments','Credit adjustments','Outstanding balances','Refundable excess'].map((k,i)=>[k,money(sum(bills,[r=>r[2],r=>r[3],r=>r[4],due,r=>r[5]-paid(r)][i]))]))
+ table('Sample bills',['Meter','Original','Debit','Credit','Net billed','Settlement'],bills.map(r=>[r[0],...[r[2],r[3],r[4],net(r),r[5]].map(money)]))
+ }else{
+ const open=bills.filter(due),age=r=>(Date.parse('2026-12-26')-Date.parse(r[1]))/86400000
+ cards([['Outstanding',money(sum(open,due))],['Overdue',money(sum(open.filter(r=>age(r)>0),due))],['Open bills',open.length]])
+ table('Age from original due date',['Days overdue','Bills','Balance'],['Current','1–30','31–60','61–90','Over 90'].map((k,i)=>{const x=open.filter(r=>[0,30,60,90,Infinity].findIndex(n=>age(r)<=n)===i);return [k,x.length,money(sum(x,due))]}))
+ table('Outstanding bills',['Meter','Due date','Days overdue','Balance'],open.map(r=>[r[0],r[1],Math.max(0,age(r)),money(due(r))]))
+ }
+}
+function encode(v){let s=String(v);if(/^[\s\u200b]*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'}
+el('csv').onclick=()=>{
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(new Blob(['\ufeff'+output.map(row=>row.map(encode).join(',')).join('\r\n')+'\r\n'],{type:'text/csv;charset=utf-8'}))
+ link.download='Aquora-sample-'+['collections','billing','aging','reconciliation'][tab]+'.csv'
+ link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1500)
+}
+buttons.forEach((b,i)=>b.onclick=()=>{tab=i;draw()})
+el('filters').oninput=draw
+draw()
+</script>
+</main></html>
