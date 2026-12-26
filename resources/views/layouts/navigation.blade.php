@@ -14,7 +14,9 @@
             <!-- Mobile navigation -->
             <button
                 type="button"
-                @click="sidebarOpen = !sidebarOpen"
+                x-ref="menuButton"
+                @click="openDrawer()"
+                aria-haspopup="dialog"
                 :aria-expanded="sidebarOpen.toString()"
                 aria-controls="aquora-sidebar"
                 aria-label="Toggle navigation"
@@ -33,6 +35,7 @@
             <!-- Desktop sidebar collapse -->
             <button
                 type="button"
+                x-ref="collapseButton"
                 @click="sidebarCollapsed = !sidebarCollapsed"
                 :aria-expanded="(!sidebarCollapsed).toString()"
                 :aria-label="sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"

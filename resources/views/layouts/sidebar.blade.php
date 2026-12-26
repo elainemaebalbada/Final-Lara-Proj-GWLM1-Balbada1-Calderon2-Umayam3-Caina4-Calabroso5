@@ -52,13 +52,19 @@
 
 <aside
     id="aquora-sidebar"
+    x-ref="drawer"
+    x-cloak
+    aria-label="Workspace navigation"
+    :role="desktop ? 'complementary' : 'dialog'"
+    :aria-modal="sidebarOpen ? 'true' : null"
+    :inert="!desktop && !sidebarOpen ? '' : null"
     :class="[
         sidebarOpen ? 'translate-x-0' : '-translate-x-full',
         sidebarCollapsed ? 'lg:w-20' : 'lg:w-64'
     ]"
-    class="fixed inset-y-0 left-0 z-50 flex w-64 flex-col
+    class="fixed inset-y-0 left-0 z-50 flex w-64 max-w-full flex-col
            overflow-hidden text-white transition-all duration-200
-           lg:translate-x-0 no-print"
+           lg:translate-x-0 motion-reduce:transition-none no-print"
     style="background: linear-gradient(155deg, #164E49, #103D3A 55%, #115E59);">
 
     <!-- Branding -->
@@ -89,7 +95,8 @@
 
         <button
             type="button"
-            @click="sidebarOpen = false"
+            x-ref="closeButton"
+            @click="closeDrawer()"
             aria-label="Close navigation"
             class="absolute right-3 top-3 rounded-lg p-2
                    text-aquora-200 hover:bg-white/10 lg:hidden">
@@ -106,7 +113,7 @@
     <!-- Navigation -->
     <nav
         aria-label="Main navigation"
-        class="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 py-5"
+        class="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-3 py-5"
         style="scrollbar-width: thin;
                scrollbar-color: rgba(153,246,228,.22) transparent;">
 
@@ -144,7 +151,7 @@
                             @if ($available)
                                 <a
                                     href="{{ route($item[1]) }}"
-                                    @click="sidebarOpen = false"
+                                    @click="closeDrawer(false)"
                                     @if ($active) aria-current="page" @endif
                             @else
                                 <div aria-disabled="true"

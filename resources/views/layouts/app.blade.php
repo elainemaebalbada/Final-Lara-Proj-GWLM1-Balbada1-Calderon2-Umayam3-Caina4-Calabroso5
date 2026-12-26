@@ -12,22 +12,24 @@
 </head>
 
 <body class="font-sans antialiased">
-    <div x-data="{ sidebarOpen: false, sidebarCollapsed: false }"
-         @keydown.escape.window="sidebarOpen = false"
+    <div x-data="aquoraWorkspace"
+         @keydown.escape.window="closeDrawer()"
+         @keydown.tab.window="cycleFocus($event)"
          class="min-h-screen bg-slate-50">
 
         <div
             x-show="sidebarOpen"
             x-cloak
             x-transition.opacity
-            @click="sidebarOpen = false"
+            @click="closeDrawer()"
             class="fixed inset-0 z-40 bg-slate-900/50 lg:hidden no-print"
             aria-hidden="true"
         ></div>
 
         @include('layouts.sidebar')
 
-        <div :class="sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'" class="flex min-h-screen min-w-0 flex-col pt-[65px] transition-all duration-200 print:!pl-0 print:!pt-0">
+        <div :inert="sidebarOpen ? '' : null"
+             :class="sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'" class="flex min-h-screen min-w-0 flex-col pt-[65px] transition-all duration-200 print:!pl-0 print:!pt-0">
 
             @include('layouts.navigation')
 
