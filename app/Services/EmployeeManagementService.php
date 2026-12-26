@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Rules\PhilippineMobileNumber;
 use App\Enums\StaffDesignation;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
@@ -511,7 +512,7 @@ class EmployeeManagementService
             'contact_number' => [
                 'nullable',
                 'string',
-                'max:20',
+                new PhilippineMobileNumber(),
             ],
         ])->validate();
     }

@@ -171,7 +171,7 @@
                                 maxlength="20"
                                 autocomplete="tel"
                                 class="aq-input w-full text-xs"
-                                placeholder="09XXXXXXXXX"
+                                placeholder="09171234567 or +639171234567"
                             >
 
                             @error('contact_number')

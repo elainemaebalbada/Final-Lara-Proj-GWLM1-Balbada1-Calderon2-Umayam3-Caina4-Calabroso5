@@ -170,7 +170,7 @@
                     <div>
                         <label for="contact_number" class="aq-label mb-1.5 block text-xs">Contact Number</label>
                         <input id="contact_number" name="contact_number" type="tel"
-                               value="{{ old('contact_number', $employee->contact_number) }}" maxlength="20"
+                               value="{{ old('contact_number', $employee->contact_number) }}" maxlength="20" placeholder="09171234567 or +639171234567"
                                class="aq-input w-full text-xs">
                         @error('contact_number') <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p> @enderror
                     </div>

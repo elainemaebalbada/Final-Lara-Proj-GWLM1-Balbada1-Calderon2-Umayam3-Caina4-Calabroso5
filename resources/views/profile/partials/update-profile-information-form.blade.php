@@ -106,7 +106,7 @@
                     class="mt-1.5 block w-full"
                     :value="old('contact_number', $user->contact_number)"
                     maxlength="20"
-                    placeholder="Optional"
+                    placeholder="09171234567 or +639171234567"
                     autocomplete="tel"
                 />
 

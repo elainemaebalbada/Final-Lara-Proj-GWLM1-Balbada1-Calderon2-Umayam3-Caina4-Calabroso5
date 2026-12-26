@@ -31,7 +31,7 @@
                         <label for="value" class="aq-label mb-2 block">Requested value</label>
                         <input id="value" name="value" maxlength="100" class="aq-input w-full"
                                value="{{ is_string(old('value')) ? old('value') : '' }}">
-                        <p class="mt-1 text-xs text-slate-500">Leave blank only to remove a middle name or contact number.</p>
+                        <p class="mt-1 text-xs text-slate-500">For mobile numbers, use 09171234567 or +639171234567. Leave blank only to remove a middle name or contact number.</p>
                     </div>
                 </div>
                 <div>

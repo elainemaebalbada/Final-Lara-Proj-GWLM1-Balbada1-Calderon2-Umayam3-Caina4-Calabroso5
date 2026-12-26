@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Rules\PhilippineMobileNumber;
 use App\Enums\CorrectionStatus;
 use App\Models\CorrectionRequest;
 use App\Models\User;
@@ -33,7 +34,7 @@ class CorrectionService
                 'present',
                 in_array($field, ['first_name', 'last_name'], true) ? 'required' : 'nullable',
                 'string',
-                $field === 'contact_number' ? 'max:20' : 'max:100',
+                $field === 'contact_number' ? new PhilippineMobileNumber() : 'max:100',
             ],
         ])->validate();
 
