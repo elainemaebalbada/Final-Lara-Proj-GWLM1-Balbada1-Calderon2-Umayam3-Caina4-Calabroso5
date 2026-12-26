@@ -22,17 +22,6 @@
             </a>
         </div>
 
-        @if ($errors->any())
-            <div class="rounded-xl border border-red-200 bg-red-50 p-4" role="alert">
-                <p class="text-xs font-semibold text-red-800">Unable to complete the requested action.</p>
-                <ul class="mt-2 list-disc space-y-1 pl-5 text-xs text-red-700">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
-
         @if ($temporaryPassword && $temporaryPasswordEmployee === $employee->employee_number)
             <section class="rounded-lg border border-amber-200 bg-amber-50 p-4"
                      x-data="{ visible: false, copied: false }">

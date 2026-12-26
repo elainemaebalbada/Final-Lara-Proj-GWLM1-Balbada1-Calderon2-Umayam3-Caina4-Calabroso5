@@ -79,21 +79,6 @@
             </div>
         @endif
 
-        {{-- VALIDATION ERRORS --}}
-        @if ($errors->any())
-            <div class="rounded-xl border border-red-200 bg-red-50 p-4">
-                <p class="text-sm font-semibold text-red-800">
-                    Please review the following:
-                </p>
-
-                <ul class="mt-2 list-disc space-y-1 pl-5 text-xs text-red-700">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
-
         {{-- SEARCH AND FILTERS --}}
         <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
 

@@ -7,13 +7,13 @@
     ];
 @endphp
 
-<div {{ $attributes->merge(['class' => 'space-y-2 no-print']) }}>
+<div {{ $attributes->merge(['class' => 'flex flex-col no-print']) }}>
     @foreach ($messages as $type => $classes)
         @if (session()->has($type))
             <div x-data="{ visible: true }"
                  x-show="visible"
                  role="{{ $type === 'error' ? 'alert' : 'status' }}"
-                 class="flex items-center justify-between gap-3
+                 class="mb-3 flex items-center justify-between gap-3
                         rounded-lg border px-3 py-2.5
                         text-xs leading-5 {{ $classes }}">
 
@@ -35,7 +35,7 @@
 
     @if ($errors->any())
         <div role="alert"
-             class="rounded-lg border border-red-200
+             class="mb-3 rounded-lg border border-red-200
                     bg-red-50 px-3 py-2.5
                     text-xs leading-5 text-red-800">
 
