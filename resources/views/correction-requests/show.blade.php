@@ -17,12 +17,13 @@
             array_keys($requestedChanges)
         ));
 
+        $field = strtolower($correctionRequest->correction_type);
         $isExecutableCorrection =
             $correctionRequest->entity_type === 'users'
-            && $correctionRequest->correction_type === 'CONTACT_NUMBER'
-            && ctype_digit((string) $correctionRequest->entity_key)
-            && array_keys($requestedChanges) === ['contact_number']
-            && array_keys($originalValues) === ['contact_number'];
+            && (string) $correctionRequest->entity_key === (string) $correctionRequest->requested_by
+            && isset(\App\Services\CorrectionService::PROFILE_FIELDS[$field])
+            && array_keys($requestedChanges) === [$field]
+            && array_keys($originalValues) === [$field];
 
         $formatValue = function ($value) {
             if ($value === null) {
@@ -180,19 +181,15 @@
                                     </td>
 
                                     <td class="px-4 py-3 text-xs text-slate-600">
-                                        <span class="block whitespace-pre-wrap break-words">
-                                            {{ array_key_exists($field, $originalValues)
+                                        <span class="block whitespace-pre-wrap break-words">{{ array_key_exists($field, $originalValues)
                                                 ? $formatValue($originalValues[$field])
-                                                : 'Not recorded' }}
-                                        </span>
+                                                : 'Not recorded' }}</span>
                                     </td>
 
                                     <td class="px-4 py-3 text-xs font-medium text-slate-800">
-                                        <span class="block whitespace-pre-wrap break-words">
-                                            {{ array_key_exists($field, $requestedChanges)
+                                        <span class="block whitespace-pre-wrap break-words">{{ array_key_exists($field, $requestedChanges)
                                                 ? $formatValue($requestedChanges[$field])
-                                                : 'No change requested' }}
-                                        </span>
+                                                : 'No change requested' }}</span>
                                     </td>
                                 </tr>
                             @endforeach
@@ -366,14 +363,14 @@
                                 Ready for execution
                             </p>
                             <p class="mt-1 text-xs leading-5 text-blue-700">
-                                The approved contact-number correction will be applied to the affected employee record.
-                                The system will verify that the original contact number has not changed.
+                                The approved profile correction will be applied to the affected employee record.
+                                The system will verify that the original value has not changed.
                             </p>
                         </div>
 
                         <form method="POST"
                               action="{{ route('correction-requests.execute', $correctionRequest) }}"
-                              onsubmit="return confirm('Execute this approved correction? This will permanently update the employee contact number and cannot be reversed through this request.')"
+                              onsubmit="return confirm('Execute this approved correction? This will permanently update the requested profile field and cannot be reversed through this request.')"
                               class="flex flex-col gap-2 border-t border-slate-200 pt-4 sm:flex-row sm:justify-end">
                             @csrf
                             @method('PATCH')
