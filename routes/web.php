@@ -5,6 +5,7 @@ use App\Http\Controllers\CorrectionRequestController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\SystemSettingController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -31,6 +32,15 @@ Route::middleware([
         ProfileController::class,
         'update',
     ])->name('profile.update');
+
+    Route::middleware('role:ADMIN')
+        ->prefix('system-settings')
+        ->name('system-settings.')
+        ->controller(SystemSettingController::class)
+        ->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::patch('/payment-allowance', 'update')->name('update');
+        });
 
     Route::middleware('role:ADMIN')
         ->prefix('users')

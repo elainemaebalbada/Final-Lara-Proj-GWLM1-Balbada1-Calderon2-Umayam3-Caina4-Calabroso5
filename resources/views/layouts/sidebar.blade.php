@@ -36,6 +36,7 @@
             'items' => [
                 ['Correction Requests', 'correction-requests.index', 'correction-requests.*', true, 'correction'],
                 ['User Management', 'users.index', 'users.*', $isAdmin, 'management'],
+                ['System Settings', 'system-settings.index', 'system-settings.*', $isAdmin, 'settings'],
                 ['Audit Logs', 'activity-logs.index', 'activity-logs.*', $isAdmin, 'audit'],
             ],
         ],
@@ -230,6 +231,13 @@
                                         @case('audit')
                                             <path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/>
                                             <path d="m9 12 2 2 4-4"/>
+                                            @break
+
+                                        @case('settings')
+                                            <path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10"/>
+                                            <circle cx="9" cy="6" r="2"/>
+                                            <circle cx="15" cy="12" r="2"/>
+                                            <circle cx="9" cy="18" r="2"/>
                                             @break
 
                                         @default
