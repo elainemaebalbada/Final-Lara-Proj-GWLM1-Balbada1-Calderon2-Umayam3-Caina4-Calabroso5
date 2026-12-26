@@ -36,11 +36,18 @@
                 .aq-filters--correction-requests .aq-filter-actions { grid-column: auto; }
             }
             @container (min-width: 720px) {
-                .aq-filters--employees { grid-template-columns: 1.6fr 1fr 1fr auto; }
+                .aq-filters--employees {
+                    grid-template-columns: repeat(3, minmax(0, 1fr));
+                }
                 .aq-filters--activity-logs { grid-template-columns: 1.3fr 1fr 1.2fr 1fr; }
             }
             @container (min-width: 1000px) {
                 .aq-filters--correction-requests { grid-template-columns: 1.8fr 1fr 1.25fr 130px 130px auto; }
+            }
+            @container (min-width: 1050px) {
+                .aq-filters--employees {
+                    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr) auto;
+                }
             }
             @container (min-width: 1110px) {
                 .aq-filters--activity-logs { grid-template-columns: 1.55fr 1fr 1.35fr 1.1fr 130px 130px auto; }

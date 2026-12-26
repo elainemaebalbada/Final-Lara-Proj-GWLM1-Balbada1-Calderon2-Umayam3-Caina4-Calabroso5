@@ -87,7 +87,7 @@
                     Search and Filter Employees
                 </h2>
                 <p class="mt-1 text-xs text-slate-500">
-                    Find employee records by name, employee number, email, role, or account status.
+                    Search, filter, and sort employee records.
                 </p>
             </div>
 
@@ -142,6 +142,43 @@
                                     {{ $status->label() }}
                                 </option>
                             @endforeach
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="sort" class="aq-label">
+                            Sort By
+                        </label>
+
+                        <select id="sort"
+                                name="sort"
+                                class="aq-input w-full">
+                            @foreach ($sortableColumns as $column => $label)
+                                <option value="{{ $column }}"
+                                    @selected($sort === $column)>
+                                    {{ $label }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="direction" class="aq-label">
+                            Order
+                        </label>
+
+                        <select id="direction"
+                                name="direction"
+                                class="aq-input w-full">
+                            <option value="asc"
+                                @selected($direction === 'asc')>
+                                Ascending
+                            </option>
+
+                            <option value="desc"
+                                @selected($direction === 'desc')>
+                                Descending
+                            </option>
                         </select>
                     </div>
 

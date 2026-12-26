@@ -19,7 +19,34 @@ class EmployeeController extends Controller
 
     public function index(Request $request): View
     {
-        $employees = User::query()
+        $sortableColumns = [
+            'employee_number' => 'Employee Number',
+            'name' => 'Employee Name',
+            'email' => 'Email Address',
+            'role' => 'System Role',
+            'status' => 'Account Status',
+            'last_login_at' => 'Last Login',
+        ];
+
+        $validated = $request->validate([
+            'sort' => [
+                'sometimes',
+                'required',
+                'string',
+                \Illuminate\Validation\Rule::in(array_keys($sortableColumns)),
+            ],
+            'direction' => [
+                'sometimes',
+                'required',
+                'string',
+                \Illuminate\Validation\Rule::in(['asc', 'desc']),
+            ],
+        ]);
+
+        $sort = $validated['sort'] ?? 'employee_number';
+        $direction = $validated['direction'] ?? 'asc';
+
+        $query = User::query()
             ->when($request->filled('search'), function ($query) use ($request) {
                 $search = mb_strtolower(
                     trim($request->string('search')->toString())
@@ -52,12 +79,32 @@ class EmployeeController extends Controller
                 && in_array($request->input('status'), UserStatus::values(), true),
                 fn ($query) => $query->where('status', $request->input('status'))
             )
-            ->orderBy('employee_number')
+            ->when(
+                $sort === 'last_login_at',
+                fn ($query) => $query->orderByRaw(
+                    'CASE WHEN last_login_at IS NULL THEN 1 ELSE 0 END ASC'
+                )
+            );
+
+        if (in_array($sort, ['name', 'email'], true)) {
+            $query->orderByRaw("LOWER({$sort}) {$direction}");
+        } else {
+            $query->orderBy($sort, $direction);
+        }
+
+        if ($sort !== 'employee_number') {
+            $query->orderBy('employee_number');
+        }
+
+        $employees = $query
             ->paginate(10)
             ->withQueryString();
 
         return view('employees.index', [
             'employees' => $employees,
+            'sortableColumns' => $sortableColumns,
+            'sort' => $sort,
+            'direction' => $direction,
             'roles' => UserRole::cases(),
             'statuses' => UserStatus::cases(),
         ]);
