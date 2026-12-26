@@ -34,7 +34,8 @@
         [
             'heading' => 'Administration',
             'items' => [
-                ['Correction Requests', 'correction-requests.index', 'correction-requests.*', true, 'correction'],
+                ['Correction Requests', 'correction-requests.index', 'correction-requests.*', $isAdmin, 'correction'],
+                ['My Corrections', 'staff-corrections.index', 'staff-corrections.*', $employee->isStaff(), 'correction'],
                 ['User Management', 'users.index', 'users.*', $isAdmin, 'management'],
                 ['System Settings', 'system-settings.index', 'system-settings.*', $isAdmin, 'settings'],
                 ['Audit Logs', 'activity-logs.index', 'activity-logs.*', $isAdmin, 'audit'],

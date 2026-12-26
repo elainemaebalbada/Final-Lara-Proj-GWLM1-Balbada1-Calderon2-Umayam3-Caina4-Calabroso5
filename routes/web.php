@@ -5,6 +5,7 @@ use App\Http\Controllers\CorrectionRequestController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\StaffCorrectionController;
 use App\Http\Controllers\SystemSettingController;
 use Illuminate\Support\Facades\Route;
 
@@ -31,7 +32,16 @@ Route::middleware([
     Route::patch('/profile', [
         ProfileController::class,
         'update',
-    ])->name('profile.update');
+    ])->middleware('role:ADMIN')->name('profile.update');
+
+    Route::middleware('role:STAFF')
+        ->prefix('correction-requests/mine')
+        ->name('staff-corrections.')
+        ->controller(StaffCorrectionController::class)
+        ->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+        });
 
     Route::middleware('role:ADMIN')
         ->prefix('system-settings')
