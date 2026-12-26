@@ -493,6 +493,24 @@ class CorrectionServiceTest extends TestCase
         }
     }
 
+    private function submitContactNumberRequest(User $employee): CorrectionRequest
+    {
+        return $this->service()->submit(
+            requester: $employee,
+            entityType: 'users',
+            entityKey: (string) $employee->id,
+            correctionType: 'CONTACT_NUMBER',
+            reason: 'The employee contact number needs correction.',
+            requestedChanges: [
+                'contact_number' => '09170000003',
+            ],
+            originalValues: [
+                'contact_number' => $employee->contact_number,
+            ],
+            ipAddress: '127.0.0.1',
+        );
+    }
+
     public function test_approval_rolls_back_when_audit_fails(): void
     {
         $admin = User::factory()->admin()->create();
@@ -525,6 +543,182 @@ class CorrectionServiceTest extends TestCase
                     ->where('action', 'CORRECTION_APPROVED')
                     ->count()
             );
+        }
+    }
+
+    public function test_administrator_can_execute_approved_contact_number_correction(): void
+    {
+        $employee = User::factory()->collector()->create([
+            'contact_number' => '09170000002',
+        ]);
+        $admin = User::factory()->admin()->create();
+
+        $request = $this->submitContactNumberRequest($employee);
+
+        $this->service()->approve(
+            reviewer: $admin,
+            correctionRequestId: $request->id,
+            reviewNotes: 'Verified against the supporting employee record.',
+        );
+
+        $executed = $this->service()->execute(
+            executor: $admin,
+            correctionRequestId: $request->id,
+            ipAddress: '127.0.0.1',
+        );
+
+        $this->assertSame(CorrectionStatus::EXECUTED, $executed->status);
+        $this->assertSame($admin->id, $executed->executed_by);
+        $this->assertNotNull($executed->executed_at);
+
+        $this->assertDatabaseHas('users', [
+            'id' => $employee->id,
+            'contact_number' => '09170000003',
+        ]);
+
+        $this->assertDatabaseHas('activity_logs', [
+            'user_id' => $admin->id,
+            'action' => 'EMPLOYEE_UPDATED',
+            'entity_type' => 'users',
+            'entity_key' => (string) $employee->id,
+        ]);
+
+        $this->assertDatabaseHas('activity_logs', [
+            'user_id' => $admin->id,
+            'action' => 'CORRECTION_EXECUTED',
+            'entity_type' => 'correction_requests',
+            'entity_key' => (string) $request->id,
+        ]);
+    }
+
+    public function test_staff_cannot_execute_approved_correction(): void
+    {
+        $employee = User::factory()->collector()->create([
+            'contact_number' => '09170000002',
+        ]);
+        $admin = User::factory()->admin()->create();
+        $staffExecutor = User::factory()->treasurer()->create();
+
+        $request = $this->submitContactNumberRequest($employee);
+
+        $this->service()->approve(
+            reviewer: $admin,
+            correctionRequestId: $request->id,
+        );
+
+        $this->expectException(AuthorizationException::class);
+
+        $this->service()->execute(
+            executor: $staffExecutor,
+            correctionRequestId: $request->id,
+        );
+    }
+
+    public function test_correction_request_cannot_be_executed_twice(): void
+    {
+        $employee = User::factory()->collector()->create([
+            'contact_number' => '09170000002',
+        ]);
+        $admin = User::factory()->admin()->create();
+
+        $request = $this->submitContactNumberRequest($employee);
+
+        $this->service()->approve(
+            reviewer: $admin,
+            correctionRequestId: $request->id,
+        );
+
+        $this->service()->execute(
+            executor: $admin,
+            correctionRequestId: $request->id,
+        );
+
+        $this->expectException(ValidationException::class);
+
+        $this->service()->execute(
+            executor: $admin,
+            correctionRequestId: $request->id,
+        );
+    }
+
+    public function test_execution_is_blocked_when_employee_contact_number_has_changed_since_submission(): void
+    {
+        $employee = User::factory()->collector()->create([
+            'contact_number' => '09170000002',
+        ]);
+        $admin = User::factory()->admin()->create();
+
+        $request = $this->submitContactNumberRequest($employee);
+
+        $this->service()->approve(
+            reviewer: $admin,
+            correctionRequestId: $request->id,
+        );
+
+        $employee->forceFill([
+            'contact_number' => '09179999999',
+        ])->save();
+
+        try {
+            $this->service()->execute(
+                executor: $admin,
+                correctionRequestId: $request->id,
+            );
+
+            $this->fail('Expected stale employee information to block execution.');
+        } catch (ValidationException $exception) {
+            $this->assertSame(
+                '09179999999',
+                $employee->fresh()->contact_number,
+            );
+            $this->assertSame(
+                CorrectionStatus::APPROVED,
+                $request->fresh()->status,
+            );
+            $this->assertDatabaseMissing('activity_logs', [
+                'action' => 'CORRECTION_EXECUTED',
+                'entity_type' => 'correction_requests',
+                'entity_key' => (string) $request->id,
+            ]);
+        }
+    }
+
+    public function test_execution_rolls_back_employee_update_when_audit_fails(): void
+    {
+        $employee = User::factory()->collector()->create([
+            'contact_number' => '09170000002',
+        ]);
+        $admin = User::factory()->admin()->create();
+
+        $request = $this->submitContactNumberRequest($employee);
+
+        $this->service()->approve(
+            reviewer: $admin,
+            correctionRequestId: $request->id,
+        );
+
+        try {
+            $this->service()->execute(
+                executor: $admin,
+                correctionRequestId: $request->id,
+                ipAddress: 'invalid-ip-address',
+            );
+
+            $this->fail('Expected audit validation failure.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertSame(
+                '09170000002',
+                $employee->fresh()->contact_number,
+            );
+            $this->assertSame(
+                CorrectionStatus::APPROVED,
+                $request->fresh()->status,
+            );
+            $this->assertDatabaseMissing('activity_logs', [
+                'action' => 'CORRECTION_EXECUTED',
+                'entity_type' => 'correction_requests',
+                'entity_key' => (string) $request->id,
+            ]);
         }
     }
 }

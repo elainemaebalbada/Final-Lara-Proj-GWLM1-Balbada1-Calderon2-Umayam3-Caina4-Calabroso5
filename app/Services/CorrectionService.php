@@ -15,6 +15,7 @@ class CorrectionService
 {
     public function __construct(
         private readonly AuditService $auditService,
+        private readonly EmployeeManagementService $employeeService,
     ) {}
 
     public function submit(
@@ -118,6 +119,148 @@ class CorrectionService
         );
     }
 
+    /**
+     * Execute an approved employee contact-number correction.
+     */
+    public function execute(
+        User $executor,
+        int $correctionRequestId,
+        ?string $ipAddress = null,
+    ): CorrectionRequest {
+        return DB::transaction(function () use (
+            $executor,
+            $correctionRequestId,
+            $ipAddress,
+        ): CorrectionRequest {
+            $executor = User::query()
+                ->findOrFail($executor->getKey());
+
+            $this->authorizeReviewer($executor);
+
+            $correctionRequest = CorrectionRequest::query()
+                ->lockForUpdate()
+                ->findOrFail($correctionRequestId);
+
+            if (! $correctionRequest->canBeExecuted()) {
+                throw ValidationException::withMessages([
+                    'status' => [
+                        'Only approved correction requests can be executed.',
+                    ],
+                ]);
+            }
+
+            if (
+                $correctionRequest->entity_type !== 'users'
+                || $correctionRequest->correction_type !== 'CONTACT_NUMBER'
+            ) {
+                throw ValidationException::withMessages([
+                    'correction' => [
+                        'This correction type is not currently supported for execution.',
+                    ],
+                ]);
+            }
+
+            if (! ctype_digit($correctionRequest->entity_key)) {
+                throw ValidationException::withMessages([
+                    'entity_key' => [
+                        'The affected employee record is invalid.',
+                    ],
+                ]);
+            }
+
+            $changes = $correctionRequest->requested_changes ?? [];
+            $original = $correctionRequest->original_values ?? [];
+
+            if (
+                array_keys($changes) !== ['contact_number']
+                || array_keys($original) !== ['contact_number']
+            ) {
+                throw ValidationException::withMessages([
+                    'correction' => [
+                        'Only contact-number corrections are currently supported.',
+                    ],
+                ]);
+            }
+
+            Validator::make($changes, [
+                'contact_number' => [
+                    'present',
+                    'nullable',
+                    'string',
+                    'max:20',
+                ],
+            ])->validate();
+
+            Validator::make($original, [
+                'contact_number' => [
+                    'present',
+                    'nullable',
+                    'string',
+                    'max:20',
+                ],
+            ])->validate();
+
+            $employee = User::query()
+                ->lockForUpdate()
+                ->findOrFail((int) $correctionRequest->entity_key);
+
+            $expectedValue = $original['contact_number'];
+            $requestedValue = $changes['contact_number'];
+
+            if ($employee->contact_number !== $expectedValue) {
+                throw ValidationException::withMessages([
+                    'contact_number' => [
+                        'The employee contact number has changed since this request was submitted. Please review the current employee information.',
+                    ],
+                ]);
+            }
+
+            $updatedEmployee = $this->employeeService->update(
+                actor: $executor,
+                employeeId: $employee->id,
+                attributes: [
+                    'first_name' => $employee->first_name,
+                    'middle_name' => $employee->middle_name,
+                    'last_name' => $employee->last_name,
+                    'email' => $employee->email,
+                    'contact_number' => $requestedValue,
+                ],
+                ipAddress: $ipAddress,
+            );
+
+            $correctionRequest->forceFill([
+                'status' => CorrectionStatus::EXECUTED,
+                'executed_by' => $executor->id,
+                'executed_at' => now(),
+            ])->save();
+
+            $this->auditService->record(
+                actor: $executor,
+                action: 'CORRECTION_EXECUTED',
+                entityType: 'correction_requests',
+                entityKey: $correctionRequest->id,
+                description: sprintf(
+                    'Correction request %s was executed for employee %s.',
+                    $correctionRequest->number,
+                    $updatedEmployee->employee_number,
+                ),
+                oldValues: [
+                    'status' => CorrectionStatus::APPROVED->value,
+                    'contact_number' => $expectedValue,
+                ],
+                newValues: [
+                    'status' => CorrectionStatus::EXECUTED->value,
+                    'contact_number' => $updatedEmployee->contact_number,
+                    'executed_by' => $executor->id,
+                ],
+                reason: $correctionRequest->reason,
+                ipAddress: $ipAddress,
+            );
+
+            return $correctionRequest->refresh();
+        });
+    }
+
     private function review(
         User $reviewer,
         int $correctionRequestId,
@@ -192,9 +335,7 @@ class CorrectionService
 
             $action = match ($decision) {
                 CorrectionStatus::APPROVED => 'CORRECTION_APPROVED',
-
                 CorrectionStatus::REJECTED => 'CORRECTION_REJECTED',
-
                 default => throw new LogicException(
                     'Unsupported review decision.'
                 ),
