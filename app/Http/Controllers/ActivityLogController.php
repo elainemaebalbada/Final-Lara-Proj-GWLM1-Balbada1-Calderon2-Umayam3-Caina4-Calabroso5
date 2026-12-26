@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\UserRole;
 use App\Models\ActivityLog;
+use App\Support\ManilaDay;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -17,8 +18,11 @@ class ActivityLogController extends Controller
             'action' => ['nullable', 'string', 'max:80'],
             'entity_type' => ['nullable', 'string', 'max:80'],
             'actor_role' => ['nullable', 'in:'.implode(',', UserRole::values())],
-            'date_from' => ['nullable', 'date'],
-            'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => [
+                'nullable', 'date_format:Y-m-d',
+                ...($request->filled('date_from') ? ['after_or_equal:date_from'] : []),
+            ],
         ]);
 
         $activitiesQuery = ActivityLog::query()
@@ -60,11 +64,15 @@ class ActivityLogController extends Controller
             )
             ->when(
                 filled($validated['date_from'] ?? null),
-                fn (Builder $query) => $query->whereDate('created_at', '>=', $validated['date_from'])
+                fn (Builder $query) => $query->where(
+                    'created_at', '>=', ManilaDay::startUtc($validated['date_from'])
+                )
             )
             ->when(
                 filled($validated['date_to'] ?? null),
-                fn (Builder $query) => $query->whereDate('created_at', '<=', $validated['date_to'])
+                fn (Builder $query) => $query->where(
+                    'created_at', '<', ManilaDay::nextStartUtc($validated['date_to'])
+                )
             );
 
         $activities = $activitiesQuery
@@ -73,11 +81,14 @@ class ActivityLogController extends Controller
             ->paginate(15)
             ->withQueryString();
 
+        $today = now('Asia/Manila')->toDateString();
+
         return view('activity-logs.index', [
             'activities' => $activities,
             'totalActivities' => ActivityLog::count(),
             'todayActivities' => ActivityLog::query()
-                ->whereDate('created_at', now('Asia/Manila')->toDateString())
+                ->where('created_at', '>=', ManilaDay::startUtc($today))
+                ->where('created_at', '<', ManilaDay::nextStartUtc($today))
                 ->count(),
             'actions' => ActivityLog::query()
                 ->select('action')

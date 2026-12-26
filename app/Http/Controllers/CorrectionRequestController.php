@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\CorrectionStatus;
 use App\Models\CorrectionRequest;
 use App\Services\CorrectionService;
+use App\Support\ManilaDay;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,8 +29,11 @@ class CorrectionRequestController extends Controller
                 )),
             ],
             'correction_type' => ['nullable', 'string', 'max:80'],
-            'date_from' => ['nullable', 'date'],
-            'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => [
+                'nullable', 'date_format:Y-m-d',
+                ...($request->filled('date_from') ? ['after_or_equal:date_from'] : []),
+            ],
         ]);
 
         $query = CorrectionRequest::query()
@@ -75,18 +79,14 @@ class CorrectionRequestController extends Controller
             )
             ->when(
                 filled($validated['date_from'] ?? null),
-                fn (Builder $builder) => $builder->whereDate(
-                    'created_at',
-                    '>=',
-                    $validated['date_from']
+                fn (Builder $builder) => $builder->where(
+                    'created_at', '>=', ManilaDay::startUtc($validated['date_from'])
                 )
             )
             ->when(
                 filled($validated['date_to'] ?? null),
-                fn (Builder $builder) => $builder->whereDate(
-                    'created_at',
-                    '<=',
-                    $validated['date_to']
+                fn (Builder $builder) => $builder->where(
+                    'created_at', '<', ManilaDay::nextStartUtc($validated['date_to'])
                 )
             );
 
