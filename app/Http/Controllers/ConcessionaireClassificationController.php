@@ -20,7 +20,7 @@ class ConcessionaireClassificationController extends Controller
         if ($request->filled('search')) {
             $search = trim($request->input('search'));
 
-            $searchTerm = '%' . mb_strtolower($search) . '%';
+            $searchTerm = '%'.mb_strtolower($search).'%';
 
             $query->where(function ($builder) use ($searchTerm) {
                 $builder->whereRaw(
@@ -101,7 +101,6 @@ class ConcessionaireClassificationController extends Controller
                 'string',
             ],
         ]);
-
 
         $validated['status'] =
             ConcessionaireClassification::STATUS_ACTIVE;

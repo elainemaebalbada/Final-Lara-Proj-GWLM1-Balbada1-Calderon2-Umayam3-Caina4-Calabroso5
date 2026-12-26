@@ -75,8 +75,7 @@ class ConcessionaireClassificationControllerTest extends TestCase
             ->get(route('classifications.index'))
             ->assertOk()
             ->assertViewIs('classifications.index')
-            ->assertViewHas('classifications', fn ($records) =>
-                $records->contains('id', $classification->id)
+            ->assertViewHas('classifications', fn ($records) => $records->contains('id', $classification->id)
             );
     }
 
@@ -199,8 +198,7 @@ class ConcessionaireClassificationControllerTest extends TestCase
         $this->actingAs($admin)
             ->get(route('classifications.index', ['search' => 'Commercial']))
             ->assertOk()
-            ->assertViewHas('classifications', fn ($records) =>
-                $records->contains('id', $commercial->id)
+            ->assertViewHas('classifications', fn ($records) => $records->contains('id', $commercial->id)
                 && $records->count() === 1
             );
     }
@@ -220,8 +218,7 @@ class ConcessionaireClassificationControllerTest extends TestCase
         $this->actingAs($admin)
             ->get(route('classifications.index', ['status' => 'ACTIVE']))
             ->assertOk()
-            ->assertViewHas('classifications', fn ($records) =>
-                $records->contains('id', $active->id)
+            ->assertViewHas('classifications', fn ($records) => $records->contains('id', $active->id)
                 && $records->count() === 1
             );
     }
