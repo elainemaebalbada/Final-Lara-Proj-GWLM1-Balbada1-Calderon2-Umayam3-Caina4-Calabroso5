@@ -5,6 +5,7 @@ use App\Http\Controllers\ConcessionaireClassificationController;
 use App\Http\Controllers\ConcessionaireController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\WaterRateController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -85,8 +86,43 @@ Route::middleware([
             'index',
         ])->name('classifications.history');
 
-    });
+        // Module 6: Water Tariff Management
+        Route::get('/water-rates', [
+            WaterRateController::class,
+            'index',
+        ])->name('water-rates.index');
 
+        Route::get('/water-rates/create', [
+            WaterRateController::class,
+            'create',
+        ])->name('water-rates.create');
+
+        Route::post('/water-rates', [
+            WaterRateController::class,
+            'store',
+        ])->name('water-rates.store');
+
+        Route::get('/water-rates/{waterRate}/edit', [
+            WaterRateController::class,
+            'edit',
+        ])->name('water-rates.edit');
+
+        Route::put('/water-rates/{waterRate}', [
+            WaterRateController::class,
+            'update',
+        ])->name('water-rates.update');
+
+        // Tariff Activation and Scheduling
+        Route::post('/water-rates/{waterRate}/activate', [
+            WaterRateController::class,
+            'activate',
+        ])->name('water-rates.activate');
+
+        Route::delete('/water-rates/{waterRate}', [
+            WaterRateController::class,
+            'destroy',
+        ])->name('water-rates.destroy');
+    });
 });
 
 require __DIR__.'/auth.php';
