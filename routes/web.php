@@ -19,6 +19,13 @@ Route::middleware([
     'password.changed',
 ])->group(function () {
 
+    Route::get('/remittances', [
+        \App\Http\Controllers\ReconciliationController::class,
+        'index',
+    ])->name('remittances.index');
+
+
+
     Route::get('/dashboard', [
         DashboardController::class,
         'index',
@@ -33,6 +40,11 @@ Route::middleware([
         ProfileController::class,
         'update',
     ])->middleware('role:ADMIN')->name('profile.update');
+
+    Route::get('/reports', [
+        \App\Http\Controllers\ReportController::class,
+        'index',
+    ])->name('reports.index');
 
     Route::middleware('role:STAFF')
         ->prefix('correction-requests/mine')
