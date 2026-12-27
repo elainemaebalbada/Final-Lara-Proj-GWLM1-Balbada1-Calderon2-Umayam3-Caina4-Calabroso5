@@ -19,6 +19,20 @@ Route::middleware([
     'password.changed',
 ])->group(function () {
 
+    Route::get('/payments', [
+        \App\Http\Controllers\PaymentController::class,
+        'index',
+    ])->name('payments.index');
+
+
+
+    Route::get('/bills', [
+        \App\Http\Controllers\BillingController::class,
+        'index',
+    ])->name('bills.index');
+
+
+
     Route::get('/remittances', [
         \App\Http\Controllers\ReconciliationController::class,
         'index',
