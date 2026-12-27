@@ -1,0 +1,1123 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\ConnectionStatus;
+use App\Enums\MeterStatus;
+use App\Enums\ReadingStatus;
+use App\Enums\ReadingType;
+use App\Models\Concessionaire;
+use App\Models\ConcessionaireClassification;
+use App\Models\MeterReading;
+use App\Models\MeterReplacement;
+use App\Models\ServiceConnection;
+use App\Models\User;
+use App\Services\MeterReplacementService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
+use Tests\TestCase;
+
+class MeterReplacementTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private MeterReplacementService $replacementService;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->replacementService = app(
+            MeterReplacementService::class
+        );
+    }
+
+    // ==========================================
+    // TEST DATA HELPERS
+    // ==========================================
+
+    private function createAdmin(): User
+    {
+        return User::factory()->admin()->create();
+    }
+
+    private function createDependencies(): array
+    {
+        $admin = $this->createAdmin();
+
+        $classification = ConcessionaireClassification::create([
+            'code' => 'RES',
+            'name' => 'Residential',
+            'status' => 'ACTIVE',
+            'created_by' => $admin->id,
+        ]);
+
+        $connection = ServiceConnection::create([
+            'connection_number' => 'SC-REPLACE-0001',
+            'service_address' => '123 Sample Street',
+            'barangay' => 'Doongan',
+            'connection_date' => now()->subMonths(2)->toDateString(),
+            'status' => ConnectionStatus::ACTIVE,
+            'registered_by' => $admin->id,
+            'current_ownership_version' => 1,
+        ]);
+
+        $oldMeter = $this->createMeter(
+            $admin,
+            $connection,
+            $classification,
+            '0000123456'
+        );
+
+        $newMeter = $this->createMeter(
+            $admin,
+            $connection,
+            $classification,
+            '0000654321'
+        );
+
+        return [
+            $admin,
+            $connection,
+            $classification,
+            $oldMeter,
+            $newMeter,
+        ];
+    }
+
+    private function createMeter(
+        User $admin,
+        ServiceConnection $connection,
+        ConcessionaireClassification $classification,
+        string $meterNumber,
+        array $overrides = []
+    ): Concessionaire {
+        return Concessionaire::create(array_merge([
+            'meter_number' => $meterNumber,
+            'service_connection_id' => $connection->id,
+            'classification_id' => $classification->id,
+            'first_name' => 'Juan',
+            'middle_name' => 'Santos',
+            'last_name' => 'Dela Cruz',
+            'establishment_name' => null,
+            'contact_number' => '09123456789',
+            'installation_date' => now()->subMonth()->toDateString(),
+            'initial_reading' => '100.000',
+            'status' => MeterStatus::ACTIVE,
+            'registered_by' => $admin->id,
+        ], $overrides));
+    }
+
+    private function validReplacementData(
+        Concessionaire $oldMeter,
+        Concessionaire $newMeter,
+        array $overrides = []
+    ): array {
+        return array_merge([
+            'old_meter_number' => $oldMeter->meter_number,
+            'new_meter_number' => $newMeter->meter_number,
+            'replacement_date' => now()->toDateString(),
+            'old_final_reading' => '150.000',
+            'new_initial_reading' => '0.000',
+            'reason' => 'Old meter was damaged.',
+        ], $overrides);
+    }
+
+    private function assertValidationFailure(
+        array $data,
+        User $admin,
+        string $field
+    ): void {
+        try {
+            $this->replacementService->replace(
+                $data,
+                $admin
+            );
+
+            $this->fail('Expected a validation exception.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey(
+                $field,
+                $exception->errors()
+            );
+        }
+    }
+
+    // ==========================================
+    // SUCCESSFUL REPLACEMENT
+    // ==========================================
+
+    public function test_meter_can_be_successfully_replaced(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        $replacement = $this->replacementService->replace(
+            $this->validReplacementData(
+                $oldMeter,
+                $newMeter
+            ),
+            $admin
+        );
+
+        $this->assertInstanceOf(
+            MeterReplacement::class,
+            $replacement
+        );
+
+        $this->assertDatabaseHas('meter_replacements', [
+            'id' => $replacement->id,
+            'old_meter_number' => $oldMeter->meter_number,
+            'new_meter_number' => $newMeter->meter_number,
+            'old_final_reading' => '150.000',
+            'new_initial_reading' => '0.000',
+            'recorded_by' => $admin->id,
+        ]);
+    }
+
+    public function test_successful_replacement_marks_old_meter_as_replaced(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        $this->replacementService->replace(
+            $this->validReplacementData(
+                $oldMeter,
+                $newMeter
+            ),
+            $admin
+        );
+
+        $this->assertDatabaseHas('concessionaires', [
+            'meter_number' => $oldMeter->meter_number,
+            'status' => MeterStatus::REPLACED->value,
+        ]);
+    }
+
+    public function test_new_meter_remains_active_after_replacement(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        $this->replacementService->replace(
+            $this->validReplacementData(
+                $oldMeter,
+                $newMeter
+            ),
+            $admin
+        );
+
+        $this->assertDatabaseHas('concessionaires', [
+            'meter_number' => $newMeter->meter_number,
+            'status' => MeterStatus::ACTIVE->value,
+        ]);
+    }
+
+    public function test_replacement_preserves_meter_numbers_with_leading_zeros(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        $replacement = $this->replacementService->replace(
+            $this->validReplacementData(
+                $oldMeter,
+                $newMeter
+            ),
+            $admin
+        );
+
+        $this->assertSame(
+            '0000123456',
+            $replacement->old_meter_number
+        );
+
+        $this->assertSame(
+            '0000654321',
+            $replacement->new_meter_number
+        );
+    }
+
+    public function test_replacement_records_employee_who_performed_it(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        $replacement = $this->replacementService->replace(
+            $this->validReplacementData(
+                $oldMeter,
+                $newMeter
+            ),
+            $admin
+        );
+
+        $this->assertEquals(
+            $admin->id,
+            $replacement->recordedBy->id
+        );
+    }
+
+    // ==========================================
+    // METER VALIDATION
+    // ==========================================
+
+    public function test_nonexistent_old_meter_is_rejected(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        $data = $this->validReplacementData(
+            $oldMeter,
+            $newMeter,
+            [
+                'old_meter_number' => '9999999999',
+            ]
+        );
+
+        $this->assertValidationFailure(
+            $data,
+            $admin,
+            'old_meter_number'
+        );
+    }
+
+    public function test_nonexistent_new_meter_is_rejected(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        $data = $this->validReplacementData(
+            $oldMeter,
+            $newMeter,
+            [
+                'new_meter_number' => '9999999999',
+            ]
+        );
+
+        $this->assertValidationFailure(
+            $data,
+            $admin,
+            'old_meter_number'
+        );
+    }
+
+    public function test_same_meter_cannot_replace_itself(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+        ] = $this->createDependencies();
+
+        $data = [
+            'old_meter_number' => $oldMeter->meter_number,
+            'new_meter_number' => $oldMeter->meter_number,
+            'replacement_date' => now()->toDateString(),
+            'old_final_reading' => '150.000',
+            'new_initial_reading' => '0.000',
+            'reason' => 'Meter replacement.',
+        ];
+
+        $this->assertValidationFailure(
+            $data,
+            $admin,
+            'new_meter_number'
+        );
+    }
+
+    public function test_inactive_old_meter_cannot_be_replaced(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        $oldMeter->update([
+            'status' => MeterStatus::INACTIVE,
+        ]);
+
+        $this->assertValidationFailure(
+            $this->validReplacementData(
+                $oldMeter,
+                $newMeter
+            ),
+            $admin,
+            'old_meter_number'
+        );
+    }
+
+    public function test_disconnected_old_meter_cannot_be_replaced(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        $oldMeter->update([
+            'status' => MeterStatus::DISCONNECTED,
+        ]);
+
+        $this->assertValidationFailure(
+            $this->validReplacementData(
+                $oldMeter,
+                $newMeter
+            ),
+            $admin,
+            'old_meter_number'
+        );
+    }
+
+    public function test_replaced_meter_cannot_be_replaced_again(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        $oldMeter->update([
+            'status' => MeterStatus::REPLACED,
+        ]);
+
+        $this->assertValidationFailure(
+            $this->validReplacementData(
+                $oldMeter,
+                $newMeter
+            ),
+            $admin,
+            'old_meter_number'
+        );
+    }
+
+    public function test_inactive_new_meter_cannot_be_used(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        $newMeter->update([
+            'status' => MeterStatus::INACTIVE,
+        ]);
+
+        $this->assertValidationFailure(
+            $this->validReplacementData(
+                $oldMeter,
+                $newMeter
+            ),
+            $admin,
+            'new_meter_number'
+        );
+    }
+
+    public function test_meters_from_different_connections_are_rejected(): void
+    {
+        [
+            $admin,
+            ,
+            $classification,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        $anotherConnection = ServiceConnection::create([
+            'connection_number' => 'SC-REPLACE-0002',
+            'service_address' => '456 Another Street',
+            'barangay' => 'Pala-o',
+            'connection_date' => now()->subMonths(2)->toDateString(),
+            'status' => ConnectionStatus::ACTIVE,
+            'registered_by' => $admin->id,
+            'current_ownership_version' => 1,
+        ]);
+
+        $newMeter->update([
+            'service_connection_id' => $anotherConnection->id,
+        ]);
+
+        $this->assertValidationFailure(
+            $this->validReplacementData(
+                $oldMeter,
+                $newMeter
+            ),
+            $admin,
+            'new_meter_number'
+        );
+    }
+
+    // ==========================================
+    // DATE VALIDATION
+    // ==========================================
+
+    public function test_future_replacement_date_is_rejected(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        $data = $this->validReplacementData(
+            $oldMeter,
+            $newMeter,
+            [
+                'replacement_date' => now()
+                    ->addDay()
+                    ->toDateString(),
+            ]
+        );
+
+        $this->assertValidationFailure(
+            $data,
+            $admin,
+            'replacement_date'
+        );
+    }
+
+    public function test_invalid_replacement_date_is_rejected(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        $data = $this->validReplacementData(
+            $oldMeter,
+            $newMeter,
+            [
+                'replacement_date' => '2026-02-30',
+            ]
+        );
+
+        $this->assertValidationFailure(
+            $data,
+            $admin,
+            'replacement_date'
+        );
+    }
+
+    public function test_replacement_before_installation_date_is_rejected(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        $data = $this->validReplacementData(
+            $oldMeter,
+            $newMeter,
+            [
+                'replacement_date' => now()
+                    ->subMonths(2)
+                    ->toDateString(),
+            ]
+        );
+
+        $this->assertValidationFailure(
+            $data,
+            $admin,
+            'replacement_date'
+        );
+    }
+
+    // ==========================================
+    // READING VALIDATION
+    // ==========================================
+
+    public function test_final_reading_cannot_be_lower_than_initial_reading(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        $data = $this->validReplacementData(
+            $oldMeter,
+            $newMeter,
+            [
+                'old_final_reading' => '50.000',
+            ]
+        );
+
+        $this->assertValidationFailure(
+            $data,
+            $admin,
+            'old_final_reading'
+        );
+    }
+
+    public function test_final_reading_cannot_be_lower_than_latest_accepted_reading(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        MeterReading::create([
+            'meter_number' => $oldMeter->meter_number,
+            'billing_period' => now()->startOfMonth()->toDateString(),
+            'reading_type' => ReadingType::REGULAR,
+            'previous_reading_id' => null,
+            'previous_reading' => '100.000',
+            'current_reading' => '175.000',
+            'consumption' => '75.000',
+            'reading_date' => now()->subDay()->toDateString(),
+            'status' => ReadingStatus::SUBMITTED,
+            'is_abnormal' => false,
+            'remarks' => 'Accepted meter reading.',
+            'recorded_by' => $admin->id,
+        ]);
+
+        $data = $this->validReplacementData(
+            $oldMeter,
+            $newMeter,
+            [
+                'old_final_reading' => '150.000',
+            ]
+        );
+
+        $this->assertValidationFailure(
+            $data,
+            $admin,
+            'old_final_reading'
+        );
+    }
+
+    public function test_flagged_reading_does_not_set_minimum_final_reading(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        MeterReading::create([
+            'meter_number' => $oldMeter->meter_number,
+            'billing_period' => now()->startOfMonth()->toDateString(),
+            'reading_type' => ReadingType::REGULAR,
+            'previous_reading_id' => null,
+            'previous_reading' => '100.000',
+            'current_reading' => '500.000',
+            'consumption' => '400.000',
+            'reading_date' => now()->subDay()->toDateString(),
+            'status' => ReadingStatus::FLAGGED,
+            'is_abnormal' => true,
+            'remarks' => 'Abnormal reading.',
+            'recorded_by' => $admin->id,
+        ]);
+
+        $replacement = $this->replacementService->replace(
+            $this->validReplacementData(
+                $oldMeter,
+                $newMeter,
+                [
+                    'old_final_reading' => '150.000',
+                ]
+            ),
+            $admin
+        );
+
+        $this->assertDatabaseHas('meter_replacements', [
+            'id' => $replacement->id,
+            'old_final_reading' => '150.000',
+        ]);
+    }
+
+    public function test_new_meter_with_existing_readings_is_rejected(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        MeterReading::create([
+            'meter_number' => $newMeter->meter_number,
+            'billing_period' => now()->startOfMonth()->toDateString(),
+            'reading_type' => ReadingType::REGULAR,
+            'previous_reading_id' => null,
+            'previous_reading' => '0.000',
+            'current_reading' => '25.000',
+            'consumption' => '25.000',
+            'reading_date' => now()->subDay()->toDateString(),
+            'status' => ReadingStatus::SUBMITTED,
+            'is_abnormal' => false,
+            'remarks' => 'Existing reading.',
+            'recorded_by' => $admin->id,
+        ]);
+
+        $this->assertValidationFailure(
+            $this->validReplacementData(
+                $oldMeter,
+                $newMeter
+            ),
+            $admin,
+            'new_meter_number'
+        );
+    }
+
+    public function test_reading_with_more_than_three_decimal_places_is_rejected(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        $data = $this->validReplacementData(
+            $oldMeter,
+            $newMeter,
+            [
+                'old_final_reading' => '150.1234',
+            ]
+        );
+
+        $this->assertValidationFailure(
+            $data,
+            $admin,
+            'old_final_reading'
+        );
+    }
+
+    public function test_negative_reading_is_rejected(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        $data = $this->validReplacementData(
+            $oldMeter,
+            $newMeter,
+            [
+                'new_initial_reading' => '-1.000',
+            ]
+        );
+
+        $this->assertValidationFailure(
+            $data,
+            $admin,
+            'new_initial_reading'
+        );
+    }
+
+    // ==========================================
+    // DUPLICATE VALIDATION
+    // ==========================================
+
+    public function test_old_meter_cannot_be_replaced_twice(): void
+    {
+        [
+            $admin,
+            $connection,
+            $classification,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        $this->replacementService->replace(
+            $this->validReplacementData(
+                $oldMeter,
+                $newMeter
+            ),
+            $admin
+        );
+
+        $thirdMeter = $this->createMeter(
+            $admin,
+            $connection,
+            $classification,
+            '0000777777'
+        );
+
+        $this->assertValidationFailure(
+            $this->validReplacementData(
+                $oldMeter,
+                $thirdMeter
+            ),
+            $admin,
+            'old_meter_number'
+        );
+    }
+
+    public function test_new_meter_cannot_be_used_twice(): void
+    {
+        [
+            $admin,
+            $connection,
+            $classification,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        $this->replacementService->replace(
+            $this->validReplacementData(
+                $oldMeter,
+                $newMeter
+            ),
+            $admin
+        );
+
+        $thirdMeter = $this->createMeter(
+            $admin,
+            $connection,
+            $classification,
+            '0000777777'
+        );
+
+        $fourthMeter = $this->createMeter(
+            $admin,
+            $connection,
+            $classification,
+            '0000888888'
+        );
+
+        $this->assertValidationFailure(
+            $this->validReplacementData(
+                $thirdMeter,
+                $newMeter
+            ),
+            $admin,
+            'old_meter_number'
+        );
+    }
+
+    // ==========================================
+    // REASON VALIDATION
+    // ==========================================
+
+    public function test_short_replacement_reason_is_rejected(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        $data = $this->validReplacementData(
+            $oldMeter,
+            $newMeter,
+            [
+                'reason' => 'Bad',
+            ]
+        );
+
+        $this->assertValidationFailure(
+            $data,
+            $admin,
+            'reason'
+        );
+    }
+
+    public function test_empty_replacement_reason_is_rejected(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        $data = $this->validReplacementData(
+            $oldMeter,
+            $newMeter,
+            [
+                'reason' => '',
+            ]
+        );
+
+        $this->assertValidationFailure(
+            $data,
+            $admin,
+            'reason'
+        );
+    }
+
+    public function test_replacement_reason_exceeding_limit_is_rejected(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        $data = $this->validReplacementData(
+            $oldMeter,
+            $newMeter,
+            [
+                'reason' => str_repeat('A', 1001),
+            ]
+        );
+
+        $this->assertValidationFailure(
+            $data,
+            $admin,
+            'reason'
+        );
+    }
+
+    // ==========================================
+    // EMPLOYEE VALIDATION
+    // ==========================================
+
+    public function test_unpersisted_employee_cannot_record_replacement(): void
+    {
+        [
+            ,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        $unpersistedAdmin = new User([
+            'name' => 'Unpersisted Admin',
+        ]);
+
+        $this->expectException(
+            \InvalidArgumentException::class
+        );
+
+        $this->replacementService->replace(
+            $this->validReplacementData(
+                $oldMeter,
+                $newMeter
+            ),
+            $unpersistedAdmin
+        );
+    }
+
+    // ==========================================
+    // AUDIT LOGGING
+    // ==========================================
+
+    public function test_successful_replacement_creates_audit_record(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        $replacement = $this->replacementService->replace(
+            $this->validReplacementData(
+                $oldMeter,
+                $newMeter
+            ),
+            $admin,
+            '127.0.0.1'
+        );
+
+        $this->assertDatabaseHas('activity_logs', [
+            'user_id' => $admin->id,
+            'action' => 'CREATE',
+            'entity_type' => 'METER_REPLACEMENT',
+            'entity_key' => (string) $replacement->id,
+        ]);
+    }
+
+    public function test_failed_replacement_does_not_create_audit_record(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        try {
+            $this->replacementService->replace(
+                $this->validReplacementData(
+                    $oldMeter,
+                    $newMeter,
+                    [
+                        'old_final_reading' => '10.000',
+                    ]
+                ),
+                $admin
+            );
+        } catch (ValidationException) {
+            // Expected validation failure.
+        }
+
+        $this->assertDatabaseCount('activity_logs', 0);
+    }
+
+    // ==========================================
+    // TRANSACTION AND HISTORY
+    // ==========================================
+
+    public function test_replacement_creates_only_one_history_record(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        $this->replacementService->replace(
+            $this->validReplacementData(
+                $oldMeter,
+                $newMeter
+            ),
+            $admin
+        );
+
+        $this->assertDatabaseCount(
+            'meter_replacements',
+            1
+        );
+    }
+
+    public function test_replacement_preserves_final_and_initial_readings(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        $replacement = $this->replacementService->replace(
+            $this->validReplacementData(
+                $oldMeter,
+                $newMeter,
+                [
+                    'old_final_reading' => '250.750',
+                    'new_initial_reading' => '10.250',
+                ]
+            ),
+            $admin
+        );
+
+        $this->assertSame(
+            '250.750',
+            $replacement->old_final_reading
+        );
+
+        $this->assertSame(
+            '10.250',
+            $replacement->new_initial_reading
+        );
+    }
+
+    public function test_failed_replacement_does_not_change_meter_statuses(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        try {
+            $this->replacementService->replace(
+                $this->validReplacementData(
+                    $oldMeter,
+                    $newMeter,
+                    [
+                        'old_final_reading' => '10.000',
+                    ]
+                ),
+                $admin
+            );
+        } catch (ValidationException) {
+            // Expected validation failure.
+        }
+
+        $this->assertDatabaseHas('concessionaires', [
+            'meter_number' => $oldMeter->meter_number,
+            'status' => MeterStatus::ACTIVE->value,
+        ]);
+
+        $this->assertDatabaseHas('concessionaires', [
+            'meter_number' => $newMeter->meter_number,
+            'status' => MeterStatus::ACTIVE->value,
+        ]);
+
+        $this->assertDatabaseCount(
+            'meter_replacements',
+            0
+        );
+    }
+}
