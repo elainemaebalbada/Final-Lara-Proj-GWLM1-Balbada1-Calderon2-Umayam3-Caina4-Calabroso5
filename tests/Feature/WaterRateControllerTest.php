@@ -18,9 +18,11 @@ class WaterRateControllerTest extends TestCase
     {
         parent::setUp();
 
-        Route::middleware('auth')->group(function () {
-            Route::get('/_test/water-rates', fn () => response()->noContent())
-                ->name('water-rates.index');
+        Route::middleware(['web', 'auth'])->group(function () {
+            Route::get('/_test/water-rates', [
+                WaterRateController::class,
+                'index',
+            ])->name('water-rates.index');
 
             Route::post('/_test/water-rates', [
                 WaterRateController::class,
@@ -116,6 +118,12 @@ class WaterRateControllerTest extends TestCase
         return $waterRate;
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | Existing CRUD Tests
+    |--------------------------------------------------------------------------
+    */
+
     public function test_admin_can_create_water_rate_draft(): void
     {
         $admin = $this->admin();
@@ -181,7 +189,6 @@ class WaterRateControllerTest extends TestCase
         );
 
         $this->assertNull($secondTariff->effective_until);
-
         $this->assertDatabaseCount('water_rates', 2);
     }
 
@@ -190,10 +197,7 @@ class WaterRateControllerTest extends TestCase
         $admin = $this->admin();
         $classification = $this->classification($admin);
 
-        $waterRate = $this->existingDraft(
-            $admin,
-            $classification
-        );
+        $waterRate = $this->existingDraft($admin, $classification);
 
         $updatedTiers = [
             [
@@ -243,7 +247,6 @@ class WaterRateControllerTest extends TestCase
         );
 
         $this->assertNull($updatedRate->effective_until);
-
         $this->assertDatabaseCount('water_rate_tiers', 3);
 
         $this->assertDatabaseHas('water_rate_tiers', [
@@ -260,10 +263,7 @@ class WaterRateControllerTest extends TestCase
         $admin = $this->admin();
         $classification = $this->classification($admin);
 
-        $waterRate = $this->existingDraft(
-            $admin,
-            $classification
-        );
+        $waterRate = $this->existingDraft($admin, $classification);
 
         $this->actingAs($admin)
             ->delete(route('water-rates.destroy', $waterRate))
@@ -421,7 +421,344 @@ class WaterRateControllerTest extends TestCase
 
     public function test_guest_is_redirected_to_login(): void
     {
+        $this->get('/_test/water-rates')
+            ->assertRedirect('/login');
+
         $this->post('/_test/water-rates')
             ->assertRedirect('/login');
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Tariff Listing Tests
+    |--------------------------------------------------------------------------
+    */
+
+    public function test_admin_can_view_actual_water_rate_listing(): void
+    {
+        $admin = $this->admin();
+        $classification = $this->classification($admin);
+
+        $waterRate = $this->existingDraft(
+            $admin,
+            $classification
+        );
+
+        $this->actingAs($admin)
+            ->get(route('water-rates.index'))
+            ->assertOk()
+            ->assertViewIs('water-rates.index')
+            ->assertViewHas('waterRates', function ($records) use ($waterRate) {
+                return $records->contains('id', $waterRate->id);
+            })
+            ->assertViewHas('statistics')
+            ->assertViewHas('classifications');
+    }
+
+    public function test_search_filters_by_tariff_name(): void
+    {
+        $admin = $this->admin();
+        $classification = $this->classification($admin);
+
+        $matching = $this->existingDraft(
+            $admin,
+            $classification,
+            ['name' => 'Residential Standard Tariff']
+        );
+
+        $this->existingDraft(
+            $admin,
+            $classification,
+            [
+                'name' => 'Premium Tariff',
+                'version' => 2,
+                'effective_from' => '2027-02-01',
+            ]
+        );
+
+        $this->actingAs($admin)
+            ->get(route('water-rates.index', [
+                'search' => 'Standard',
+            ]))
+            ->assertOk()
+            ->assertViewHas('waterRates', function ($records) use ($matching) {
+                return $records->total() === 1
+                    && $records->contains('id', $matching->id);
+            });
+    }
+
+    public function test_search_filters_by_classification_code_and_name(): void
+    {
+        $admin = $this->admin();
+
+        $commercial = $this->classification($admin, [
+            'code' => 'COM',
+            'name' => 'Commercial',
+        ]);
+
+        $matching = $this->existingDraft(
+            $admin,
+            $commercial,
+            ['name' => 'Commercial Standard Tariff']
+        );
+
+        $residential = $this->classification($admin, [
+            'code' => 'RES2',
+            'name' => 'Residential Two',
+        ]);
+
+        $this->existingDraft($admin, $residential, [
+            'name' => 'Another Tariff',
+            'version' => 1,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('water-rates.index', [
+                'search' => 'COM',
+            ]))
+            ->assertOk()
+            ->assertViewHas('waterRates', function ($records) use ($matching) {
+                return $records->total() === 1
+                    && $records->contains('id', $matching->id);
+            });
+    }
+
+    public function test_status_filter_returns_only_matching_tariffs(): void
+    {
+        $admin = $this->admin();
+        $classification = $this->classification($admin);
+
+        $draft = $this->existingDraft(
+            $admin,
+            $classification,
+            ['status' => WaterRate::STATUS_DRAFT]
+        );
+
+        $this->existingDraft(
+            $admin,
+            $classification,
+            [
+                'status' => WaterRate::STATUS_ACTIVE,
+                'version' => 2,
+                'effective_from' => '2027-02-01',
+            ]
+        );
+
+        $this->actingAs($admin)
+            ->get(route('water-rates.index', [
+                'status' => WaterRate::STATUS_DRAFT,
+            ]))
+            ->assertOk()
+            ->assertViewHas('waterRates', function ($records) use ($draft) {
+                return $records->total() === 1
+                    && $records->contains('id', $draft->id);
+            });
+    }
+
+    public function test_classification_filter_returns_only_matching_tariffs(): void
+    {
+        $admin = $this->admin();
+
+        $residential = $this->classification($admin);
+
+        $commercial = $this->classification($admin, [
+            'code' => 'COM',
+            'name' => 'Commercial',
+        ]);
+
+        $matching = $this->existingDraft($admin, $commercial);
+
+        $this->existingDraft(
+            $admin,
+            $residential
+        );
+
+        $this->actingAs($admin)
+            ->get(route('water-rates.index', [
+                'classification_id' => $commercial->id,
+            ]))
+            ->assertOk()
+            ->assertViewHas('waterRates', function ($records) use ($matching) {
+                return $records->total() === 1
+                    && $records->contains('id', $matching->id);
+            });
+    }
+
+    public function test_tariffs_can_be_sorted_by_name_ascending(): void
+    {
+        $admin = $this->admin();
+        $classification = $this->classification($admin);
+
+        $this->existingDraft($admin, $classification, [
+            'name' => 'Zulu Tariff',
+        ]);
+
+        $this->existingDraft($admin, $classification, [
+            'name' => 'Alpha Tariff',
+            'version' => 2,
+            'effective_from' => '2027-02-01',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('water-rates.index', [
+                'sort_by' => 'name',
+                'sort_direction' => 'asc',
+            ]))
+            ->assertOk()
+            ->assertViewHas('waterRates', function ($records) {
+                return $records->first()->name === 'Alpha Tariff';
+            })
+            ->assertViewHas('sortBy', 'name')
+            ->assertViewHas('sortDirection', 'asc');
+    }
+
+    public function test_tariffs_can_be_sorted_by_name_descending(): void
+    {
+        $admin = $this->admin();
+        $classification = $this->classification($admin);
+
+        $this->existingDraft($admin, $classification, [
+            'name' => 'Alpha Tariff',
+        ]);
+
+        $this->existingDraft($admin, $classification, [
+            'name' => 'Zulu Tariff',
+            'version' => 2,
+            'effective_from' => '2027-02-01',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('water-rates.index', [
+                'sort_by' => 'name',
+                'sort_direction' => 'desc',
+            ]))
+            ->assertOk()
+            ->assertViewHas('waterRates', function ($records) {
+                return $records->first()->name === 'Zulu Tariff';
+            })
+            ->assertViewHas('sortBy', 'name')
+            ->assertViewHas('sortDirection', 'desc');
+    }
+
+    public function test_tariffs_can_be_sorted_by_classification(): void
+    {
+        $admin = $this->admin();
+
+        $residential = $this->classification($admin);
+
+        $commercial = $this->classification($admin, [
+            'code' => 'COM',
+            'name' => 'Commercial',
+        ]);
+
+        $this->existingDraft($admin, $residential);
+
+        $this->existingDraft($admin, $commercial);
+
+        $this->actingAs($admin)
+            ->get(route('water-rates.index', [
+                'sort_by' => 'classification',
+                'sort_direction' => 'asc',
+            ]))
+            ->assertOk()
+            ->assertViewHas('waterRates', function ($records) {
+                return $records->first()->classification->name === 'Commercial';
+            });
+    }
+
+    public function test_invalid_sorting_parameters_fall_back_safely(): void
+    {
+        $admin = $this->admin();
+        $classification = $this->classification($admin);
+
+        $this->existingDraft($admin, $classification);
+
+        $this->actingAs($admin)
+            ->get(route('water-rates.index', [
+                'sort_by' => 'invalid_column',
+                'sort_direction' => 'sideways',
+            ]))
+            ->assertOk()
+            ->assertViewHas('sortBy', 'effective_from')
+            ->assertViewHas('sortDirection', 'desc');
+    }
+
+    public function test_tariff_listing_uses_ten_records_per_page(): void
+    {
+        $admin = $this->admin();
+        $classification = $this->classification($admin);
+
+        for ($version = 1; $version <= 12; $version++) {
+            $this->existingDraft($admin, $classification, [
+                'name' => "Tariff Version {$version}",
+                'version' => $version,
+                'effective_from' => sprintf(
+                    '%04d-01-01',
+                    2027 + $version
+                ),
+            ]);
+        }
+
+        $this->actingAs($admin)
+            ->get(route('water-rates.index'))
+            ->assertOk()
+            ->assertViewHas('waterRates', function ($records) {
+                return $records->total() === 12
+                    && $records->perPage() === 10
+                    && $records->count() === 10;
+            });
+    }
+
+    public function test_pagination_preserves_search_filter_and_sorting_parameters(): void
+    {
+        $admin = $this->admin();
+        $classification = $this->classification($admin);
+
+        for ($version = 1; $version <= 12; $version++) {
+            $this->existingDraft($admin, $classification, [
+                'name' => "Residential Tariff {$version}",
+                'version' => $version,
+                'effective_from' => sprintf(
+                    '%04d-01-01',
+                    2027 + $version
+                ),
+                'status' => WaterRate::STATUS_DRAFT,
+            ]);
+        }
+
+        $this->actingAs($admin)
+            ->get(route('water-rates.index', [
+                'search' => 'Residential',
+                'status' => WaterRate::STATUS_DRAFT,
+                'classification_id' => $classification->id,
+                'sort_by' => 'name',
+                'sort_direction' => 'asc',
+                'page' => 2,
+            ]))
+            ->assertOk()
+            ->assertViewHas('waterRates', function ($records) {
+                return $records->currentPage() === 2
+                    && $records->total() === 12
+                    && $records->count() === 2;
+            })
+            ->assertSee('search=Residential')
+            ->assertSee('sort_by=name')
+            ->assertSee('sort_direction=asc')
+            ->assertSee('status=DRAFT')
+            ->assertSee('classification_id='.$classification->id);
+    }
+
+    public function test_array_sorting_parameters_fall_back_safely(): void
+    {
+        $admin = $this->admin();
+        $classification = $this->classification($admin);
+
+        $this->existingDraft($admin, $classification);
+
+        $this->actingAs($admin)
+            ->get('/_test/water-rates?sort_by[]=name&sort_direction[]=asc')
+            ->assertOk()
+            ->assertViewHas('sortBy', 'effective_from')
+            ->assertViewHas('sortDirection', 'desc');
     }
 }

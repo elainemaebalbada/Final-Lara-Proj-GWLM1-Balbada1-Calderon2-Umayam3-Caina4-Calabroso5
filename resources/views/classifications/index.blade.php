@@ -43,13 +43,14 @@
         {{-- Classification records --}}
         <x-card
             title="Classification Records"
-            description="Search and manage registered classifications."
+            description="Search, filter, sort, and manage registered classifications."
         >
 
             <form method="GET"
                   action="{{ route('classifications.index') }}"
-                  class="mb-6 flex flex-col gap-3 sm:flex-row">
+                  class="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
 
+                {{-- Search --}}
                 <input
                     type="search"
                     name="search"
@@ -58,6 +59,7 @@
                     class="w-full rounded-lg border-slate-300 text-sm focus:border-aquora-600 focus:ring-aquora-600"
                 >
 
+                {{-- Status filter --}}
                 <select
                     name="status"
                     class="rounded-lg border-slate-300 text-sm focus:border-aquora-600 focus:ring-aquora-600"
@@ -75,17 +77,77 @@
                     </option>
                 </select>
 
-                <button type="submit"
-                        class="aq-button-primary">
-                    Search
-                </button>
+                {{-- Sorting column --}}
+                <select
+                    name="sort_by"
+                    class="rounded-lg border-slate-300 text-sm focus:border-aquora-600 focus:ring-aquora-600"
+                >
+                    <option value="name"
+                        @selected($sortBy === 'name')>
+                        Sort by Name
+                    </option>
 
-                <a href="{{ route('classifications.index') }}"
-                   class="aq-button-secondary text-center">
-                    Reset
-                </a>
+                    <option value="code"
+                        @selected($sortBy === 'code')>
+                        Sort by Code
+                    </option>
+
+                    <option value="status"
+                        @selected($sortBy === 'status')>
+                        Sort by Status
+                    </option>
+
+                    <option value="created_at"
+                        @selected($sortBy === 'created_at')>
+                        Sort by Date Created
+                    </option>
+                </select>
+
+                {{-- Sorting direction --}}
+                <select
+                    name="sort_direction"
+                    class="rounded-lg border-slate-300 text-sm focus:border-aquora-600 focus:ring-aquora-600"
+                >
+                    <option value="asc"
+                        @selected($sortDirection === 'asc')>
+                        Ascending
+                    </option>
+
+                    <option value="desc"
+                        @selected($sortDirection === 'desc')>
+                        Descending
+                    </option>
+                </select>
+
+                <div class="flex gap-2 sm:col-span-2 lg:col-span-4">
+
+                    <button type="submit"
+                            class="aq-button-primary">
+                        Apply Filters
+                    </button>
+
+                    <a href="{{ route('classifications.index') }}"
+                       class="aq-button-secondary text-center">
+                        Reset
+                    </a>
+
+                </div>
 
             </form>
+
+            {{-- Current sorting information --}}
+            <div class="mb-4 text-xs text-slate-500">
+                Sorted by
+                <span class="font-semibold text-slate-700">
+                    {{ [
+                        'name' => 'Classification Name',
+                        'code' => 'Classification Code',
+                        'status' => 'Status',
+                        'created_at' => 'Date Created',
+                    ][$sortBy] }}
+                </span>
+                ({{ $sortDirection === 'asc' ? 'Ascending' : 'Descending' }})
+            </div>
 
             @if ($classifications->isEmpty())
 
@@ -187,6 +249,7 @@
 
                 </div>
 
+                {{-- Pagination preserves search, filters, and sorting --}}
                 <div class="mt-5">
                     {{ $classifications->links() }}
                 </div>

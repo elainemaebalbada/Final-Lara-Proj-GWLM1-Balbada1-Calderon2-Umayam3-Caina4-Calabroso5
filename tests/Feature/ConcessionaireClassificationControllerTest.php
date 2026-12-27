@@ -66,6 +66,11 @@ class ConcessionaireClassificationControllerTest extends TestCase
         ], $attributes));
     }
 
+    private function classificationIds($records): array
+    {
+        return $records->pluck('id')->all();
+    }
+
     public function test_admin_can_view_classification_listing(): void
     {
         $admin = $this->admin();
@@ -75,7 +80,9 @@ class ConcessionaireClassificationControllerTest extends TestCase
             ->get(route('classifications.index'))
             ->assertOk()
             ->assertViewIs('classifications.index')
-            ->assertViewHas('classifications', fn ($records) => $records->contains('id', $classification->id)
+            ->assertViewHas(
+                'classifications',
+                fn ($records) => $records->contains('id', $classification->id)
             );
     }
 
@@ -198,8 +205,10 @@ class ConcessionaireClassificationControllerTest extends TestCase
         $this->actingAs($admin)
             ->get(route('classifications.index', ['search' => 'Commercial']))
             ->assertOk()
-            ->assertViewHas('classifications', fn ($records) => $records->contains('id', $commercial->id)
-                && $records->count() === 1
+            ->assertViewHas(
+                'classifications',
+                fn ($records) => $records->contains('id', $commercial->id)
+                    && $records->count() === 1
             );
     }
 
@@ -218,10 +227,404 @@ class ConcessionaireClassificationControllerTest extends TestCase
         $this->actingAs($admin)
             ->get(route('classifications.index', ['status' => 'ACTIVE']))
             ->assertOk()
-            ->assertViewHas('classifications', fn ($records) => $records->contains('id', $active->id)
-                && $records->count() === 1
+            ->assertViewHas(
+                'classifications',
+                fn ($records) => $records->contains('id', $active->id)
+                    && $records->count() === 1
             );
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Sorting Tests
+    |--------------------------------------------------------------------------
+    */
+
+    public function test_classifications_can_be_sorted_by_name_ascending(): void
+    {
+        $admin = $this->admin();
+
+        $zebra = $this->classification($admin, [
+            'code' => 'ZEB',
+            'name' => 'Zebra',
+        ]);
+
+        $alpha = $this->classification($admin, [
+            'code' => 'ALP',
+            'name' => 'Alpha',
+        ]);
+
+        $middle = $this->classification($admin, [
+            'code' => 'MID',
+            'name' => 'Middle',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('classifications.index', [
+                'sort_by' => 'name',
+                'sort_direction' => 'asc',
+            ]))
+            ->assertOk()
+            ->assertViewHas(
+                'classifications',
+                fn ($records) => $this->classificationIds($records) === [
+                    $alpha->id,
+                    $middle->id,
+                    $zebra->id,
+                ]
+            );
+    }
+
+    public function test_classifications_can_be_sorted_by_name_descending(): void
+    {
+        $admin = $this->admin();
+
+        $zebra = $this->classification($admin, [
+            'code' => 'ZEB',
+            'name' => 'Zebra',
+        ]);
+
+        $alpha = $this->classification($admin, [
+            'code' => 'ALP',
+            'name' => 'Alpha',
+        ]);
+
+        $middle = $this->classification($admin, [
+            'code' => 'MID',
+            'name' => 'Middle',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('classifications.index', [
+                'sort_by' => 'name',
+                'sort_direction' => 'desc',
+            ]))
+            ->assertOk()
+            ->assertViewHas(
+                'classifications',
+                fn ($records) => $this->classificationIds($records) === [
+                    $zebra->id,
+                    $middle->id,
+                    $alpha->id,
+                ]
+            );
+    }
+
+    public function test_classifications_can_be_sorted_by_code_ascending(): void
+    {
+        $admin = $this->admin();
+
+        $zebra = $this->classification($admin, [
+            'code' => 'ZEB',
+            'name' => 'Zebra',
+        ]);
+
+        $alpha = $this->classification($admin, [
+            'code' => 'ALP',
+            'name' => 'Alpha',
+        ]);
+
+        $middle = $this->classification($admin, [
+            'code' => 'MID',
+            'name' => 'Middle',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('classifications.index', [
+                'sort_by' => 'code',
+                'sort_direction' => 'asc',
+            ]))
+            ->assertOk()
+            ->assertViewHas(
+                'classifications',
+                fn ($records) => $this->classificationIds($records) === [
+                    $alpha->id,
+                    $middle->id,
+                    $zebra->id,
+                ]
+            );
+    }
+
+    public function test_classifications_can_be_sorted_by_code_descending(): void
+    {
+        $admin = $this->admin();
+
+        $zebra = $this->classification($admin, [
+            'code' => 'ZEB',
+            'name' => 'Zebra',
+        ]);
+
+        $alpha = $this->classification($admin, [
+            'code' => 'ALP',
+            'name' => 'Alpha',
+        ]);
+
+        $middle = $this->classification($admin, [
+            'code' => 'MID',
+            'name' => 'Middle',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('classifications.index', [
+                'sort_by' => 'code',
+                'sort_direction' => 'desc',
+            ]))
+            ->assertOk()
+            ->assertViewHas(
+                'classifications',
+                fn ($records) => $this->classificationIds($records) === [
+                    $zebra->id,
+                    $middle->id,
+                    $alpha->id,
+                ]
+            );
+    }
+
+    public function test_classifications_can_be_sorted_by_status_ascending(): void
+    {
+        $admin = $this->admin();
+
+        $inactive = $this->classification($admin, [
+            'code' => 'INA',
+            'name' => 'Inactive',
+            'status' => 'INACTIVE',
+        ]);
+
+        $active = $this->classification($admin, [
+            'code' => 'ACT',
+            'name' => 'Active',
+            'status' => 'ACTIVE',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('classifications.index', [
+                'sort_by' => 'status',
+                'sort_direction' => 'asc',
+            ]))
+            ->assertOk()
+            ->assertViewHas(
+                'classifications',
+                fn ($records) => $this->classificationIds($records) === [
+                    $active->id,
+                    $inactive->id,
+                ]
+            );
+    }
+
+    public function test_classifications_can_be_sorted_by_status_descending(): void
+    {
+        $admin = $this->admin();
+
+        $inactive = $this->classification($admin, [
+            'code' => 'INA',
+            'name' => 'Inactive',
+            'status' => 'INACTIVE',
+        ]);
+
+        $active = $this->classification($admin, [
+            'code' => 'ACT',
+            'name' => 'Active',
+            'status' => 'ACTIVE',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('classifications.index', [
+                'sort_by' => 'status',
+                'sort_direction' => 'desc',
+            ]))
+            ->assertOk()
+            ->assertViewHas(
+                'classifications',
+                fn ($records) => $this->classificationIds($records) === [
+                    $inactive->id,
+                    $active->id,
+                ]
+            );
+    }
+
+    public function test_classifications_can_be_sorted_by_creation_date_ascending(): void
+    {
+        $admin = $this->admin();
+
+        $oldest = $this->classification($admin, [
+            'code' => 'OLD',
+            'name' => 'Oldest',
+        ]);
+
+        $oldest->forceFill([
+            'created_at' => '2026-01-01 10:00:00',
+        ])->saveQuietly();
+
+        $middle = $this->classification($admin, [
+            'code' => 'MID',
+            'name' => 'Middle',
+        ]);
+
+        $middle->forceFill([
+            'created_at' => '2026-02-01 10:00:00',
+        ])->saveQuietly();
+
+        $newest = $this->classification($admin, [
+            'code' => 'NEW',
+            'name' => 'Newest',
+        ]);
+
+        $newest->forceFill([
+            'created_at' => '2026-03-01 10:00:00',
+        ])->saveQuietly();
+
+        $this->actingAs($admin)
+            ->get(route('classifications.index', [
+                'sort_by' => 'created_at',
+                'sort_direction' => 'asc',
+            ]))
+            ->assertOk()
+            ->assertViewHas(
+                'classifications',
+                fn ($records) => $this->classificationIds($records) === [
+                    $oldest->id,
+                    $middle->id,
+                    $newest->id,
+                ]
+            );
+    }
+
+    public function test_classifications_can_be_sorted_by_creation_date_descending(): void
+    {
+        $admin = $this->admin();
+
+        $oldest = $this->classification($admin, [
+            'code' => 'OLD',
+            'name' => 'Oldest',
+        ]);
+
+        $oldest->forceFill([
+            'created_at' => '2026-01-01 10:00:00',
+        ])->saveQuietly();
+
+        $middle = $this->classification($admin, [
+            'code' => 'MID',
+            'name' => 'Middle',
+        ]);
+
+        $middle->forceFill([
+            'created_at' => '2026-02-01 10:00:00',
+        ])->saveQuietly();
+
+        $newest = $this->classification($admin, [
+            'code' => 'NEW',
+            'name' => 'Newest',
+        ]);
+
+        $newest->forceFill([
+            'created_at' => '2026-03-01 10:00:00',
+        ])->saveQuietly();
+
+        $this->actingAs($admin)
+            ->get(route('classifications.index', [
+                'sort_by' => 'created_at',
+                'sort_direction' => 'desc',
+            ]))
+            ->assertOk()
+            ->assertViewHas(
+                'classifications',
+                fn ($records) => $this->classificationIds($records) === [
+                    $newest->id,
+                    $middle->id,
+                    $oldest->id,
+                ]
+            );
+    }
+
+    public function test_sorting_works_together_with_search_and_status_filter(): void
+    {
+        $admin = $this->admin();
+
+        $commercial = $this->classification($admin, [
+            'code' => 'COM',
+            'name' => 'Commercial',
+            'status' => 'ACTIVE',
+        ]);
+
+        $residential = $this->classification($admin, [
+            'code' => 'RES',
+            'name' => 'Residential',
+            'status' => 'ACTIVE',
+        ]);
+
+        $this->classification($admin, [
+            'code' => 'IND',
+            'name' => 'Industrial',
+            'status' => 'INACTIVE',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('classifications.index', [
+                'search' => 'i',
+                'status' => 'ACTIVE',
+                'sort_by' => 'name',
+                'sort_direction' => 'desc',
+            ]))
+            ->assertOk()
+            ->assertViewHas(
+                'classifications',
+                fn ($records) => $this->classificationIds($records) === [
+                    $residential->id,
+                    $commercial->id,
+                ]
+            );
+    }
+
+    public function test_invalid_sorting_parameters_fall_back_to_default_order(): void
+    {
+        $admin = $this->admin();
+
+        $zebra = $this->classification($admin, [
+            'code' => 'ZEB',
+            'name' => 'Zebra',
+        ]);
+
+        $alpha = $this->classification($admin, [
+            'code' => 'ALP',
+            'name' => 'Alpha',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('classifications.index', [
+                'sort_by' => 'invalid_column',
+                'sort_direction' => 'invalid_direction',
+            ]))
+            ->assertOk()
+            ->assertViewHas(
+                'classifications',
+                fn ($records) => $this->classificationIds($records) === [
+                    $alpha->id,
+                    $zebra->id,
+                ]
+            );
+    }
+
+    public function test_array_sorting_parameters_fall_back_safely(): void
+    {
+        $admin = $this->admin();
+
+        $this->classification($admin);
+
+        $this->actingAs($admin)
+            ->get(route('classifications.index', [
+                'sort_by' => ['name'],
+                'sort_direction' => ['desc'],
+            ]))
+            ->assertOk()
+            ->assertViewHas('sortBy', 'name')
+            ->assertViewHas('sortDirection', 'asc');
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Authorization Tests
+    |--------------------------------------------------------------------------
+    */
 
     public function test_staff_cannot_view_creation_form(): void
     {

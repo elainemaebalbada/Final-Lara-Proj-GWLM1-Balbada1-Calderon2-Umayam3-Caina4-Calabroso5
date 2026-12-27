@@ -11,16 +11,18 @@ use Illuminate\View\View;
 class ConcessionaireClassificationController extends Controller
 {
     /**
-     * Display all classifications with search and pagination.
+     * Display classifications with search, filtering,
+     * sorting, and pagination.
      */
     public function index(Request $request): View
     {
         $query = ConcessionaireClassification::query();
 
-        if ($request->filled('search')) {
-            $search = trim($request->input('search'));
+        // Search by classification code or name.
+        $search = $request->input('search');
 
-            $searchTerm = '%'.mb_strtolower($search).'%';
+        if (is_string($search) && trim($search) !== '') {
+            $searchTerm = '%'.mb_strtolower(trim($search)).'%';
 
             $query->where(function ($builder) use ($searchTerm) {
                 $builder->whereRaw(
@@ -33,21 +35,67 @@ class ConcessionaireClassificationController extends Controller
             });
         }
 
-        if (in_array($request->input('status'), ['ACTIVE', 'INACTIVE'], true)) {
-            $query->where('status', $request->input('status'));
+        // Filter by classification status.
+        $status = $request->input('status');
+
+        if (
+            is_string($status) &&
+            in_array($status, ['ACTIVE', 'INACTIVE'], true)
+        ) {
+            $query->where('status', $status);
         }
 
+        // Allow only approved sorting columns.
+        $allowedSortColumns = [
+            'name' => 'name',
+            'code' => 'code',
+            'status' => 'status',
+            'created_at' => 'created_at',
+        ];
+
+        $sortBy = $request->input('sort_by', 'name');
+
+        if (
+            ! is_string($sortBy) ||
+            ! array_key_exists($sortBy, $allowedSortColumns)
+        ) {
+            $sortBy = 'name';
+        }
+
+        // Allow only ascending or descending order.
+        $sortDirection = $request->input(
+            'sort_direction',
+            'asc'
+        );
+
+        if (
+            ! is_string($sortDirection) ||
+            ! in_array(strtolower($sortDirection), ['asc', 'desc'], true)
+        ) {
+            $sortDirection = 'asc';
+        } else {
+            $sortDirection = strtolower($sortDirection);
+        }
+
+        // Apply sorting with a stable secondary order.
+        $sortColumn = $allowedSortColumns[$sortBy];
+
+        $query->orderBy($sortColumn, $sortDirection)
+            ->orderBy('id', 'asc');
+
         $classifications = $query
-            ->orderBy('name')
             ->paginate(10)
             ->withQueryString();
 
+        // Classification statistics.
         $statistics = [
             'total' => ConcessionaireClassification::count(),
+
             'active' => ConcessionaireClassification::where(
                 'status',
                 ConcessionaireClassification::STATUS_ACTIVE
             )->count(),
+
             'inactive' => ConcessionaireClassification::where(
                 'status',
                 ConcessionaireClassification::STATUS_INACTIVE
@@ -56,7 +104,9 @@ class ConcessionaireClassificationController extends Controller
 
         return view('classifications.index', compact(
             'classifications',
-            'statistics'
+            'statistics',
+            'sortBy',
+            'sortDirection'
         ));
     }
 
@@ -104,6 +154,7 @@ class ConcessionaireClassificationController extends Controller
 
         $validated['status'] =
             ConcessionaireClassification::STATUS_ACTIVE;
+
         $validated['created_by'] = $request->user()->id;
 
         ConcessionaireClassification::create($validated);

@@ -49,13 +49,14 @@
         {{-- Tariff records --}}
         <x-card
             title="Water Tariff Records"
-            description="Search and review tariff versions, classifications, effective periods, and progressive rates."
+            description="Search, filter, sort and review tariff versions, classifications, effective periods, and progressive rates."
         >
 
             <form method="GET"
                   action="{{ route('water-rates.index') }}"
-                  class="mb-6 grid grid-cols-1 gap-3 md:grid-cols-4">
+                  class="mb-6 grid grid-cols-1 gap-3 md:grid-cols-3 xl:grid-cols-6">
 
+                {{-- Search --}}
                 <input
                     type="search"
                     name="search"
@@ -64,6 +65,7 @@
                     class="w-full rounded-lg border-slate-300 text-sm focus:border-aquora-600 focus:ring-aquora-600"
                 >
 
+                {{-- Classification filter --}}
                 <select
                     name="classification_id"
                     class="rounded-lg border-slate-300 text-sm focus:border-aquora-600 focus:ring-aquora-600"
@@ -80,6 +82,7 @@
                     @endforeach
                 </select>
 
+                {{-- Status filter --}}
                 <select
                     name="status"
                     class="rounded-lg border-slate-300 text-sm focus:border-aquora-600 focus:ring-aquora-600"
@@ -92,10 +95,36 @@
                     <option value="CANCELLED" @selected(request('status') === 'CANCELLED')>Cancelled</option>
                 </select>
 
+                {{-- Sort column --}}
+                <select
+                    name="sort_by"
+                    class="rounded-lg border-slate-300 text-sm focus:border-aquora-600 focus:ring-aquora-600"
+                >
+                    <option value="effective_from" @selected($sortBy === 'effective_from')>Effective Date</option>
+                    <option value="name" @selected($sortBy === 'name')>Tariff Name</option>
+                    <option value="classification" @selected($sortBy === 'classification')>Classification</option>
+                    <option value="version" @selected($sortBy === 'version')>Version</option>
+                    <option value="status" @selected($sortBy === 'status')>Status</option>
+                    <option value="created_at" @selected($sortBy === 'created_at')>Date Created</option>
+                </select>
+
+                {{-- Sort direction --}}
+                <select
+                    name="sort_direction"
+                    class="rounded-lg border-slate-300 text-sm focus:border-aquora-600 focus:ring-aquora-600"
+                >
+                    <option value="asc" @selected($sortDirection === 'asc')>
+                        Ascending
+                    </option>
+                    <option value="desc" @selected($sortDirection === 'desc')>
+                        Descending
+                    </option>
+                </select>
+
                 <div class="flex gap-2">
                     <button type="submit"
                             class="aq-button-primary flex-1">
-                        Search
+                        Apply
                     </button>
 
                     <a href="{{ route('water-rates.index') }}"
@@ -200,7 +229,6 @@
 
                                                 @if ($waterRate->isDraft())
 
-                                                    {{-- Edit tariff --}}
                                                     <a
                                                         href="{{ route('water-rates.edit', $waterRate) }}"
                                                         class="text-xs font-semibold text-aquora-700 hover:underline"
@@ -208,7 +236,6 @@
                                                         Edit
                                                     </a>
 
-                                                    {{-- Activate or schedule tariff --}}
                                                     <form
                                                         method="POST"
                                                         action="{{ route('water-rates.activate', $waterRate) }}"
@@ -224,7 +251,6 @@
                                                         </button>
                                                     </form>
 
-                                                    {{-- Delete draft --}}
                                                     <form
                                                         method="POST"
                                                         action="{{ route('water-rates.destroy', $waterRate) }}"

@@ -22,7 +22,7 @@ class WaterRateController extends Controller
     ) {}
 
     /**
-     * Display water tariffs with search and filtering.
+     * Display water tariffs with search, filtering, sorting and pagination.
      */
     public function index(Request $request): View
     {
@@ -30,8 +30,11 @@ class WaterRateController extends Controller
             ->with(['classification', 'tiers'])
             ->withCount('tiers');
 
-        if ($request->filled('search')) {
-            $search = '%'.mb_strtolower(trim($request->input('search'))).'%';
+        // Search by tariff name, classification code or classification name.
+        $searchInput = $request->input('search');
+
+        if (is_string($searchInput) && trim($searchInput) !== '') {
+            $search = '%'.mb_strtolower(trim($searchInput)).'%';
 
             $query->where(function ($builder) use ($search) {
                 $builder->whereRaw('LOWER(name) LIKE ?', [$search])
@@ -42,26 +45,91 @@ class WaterRateController extends Controller
             });
         }
 
-        if (in_array($request->input('status'), [
+        // Filter by tariff status.
+        $allowedStatuses = [
             'DRAFT',
             'SCHEDULED',
             'ACTIVE',
             'SUPERSEDED',
             'CANCELLED',
-        ], true)) {
-            $query->where('status', $request->input('status'));
+        ];
+
+        $statusInput = $request->input('status');
+
+        if (
+            is_string($statusInput)
+            && in_array($statusInput, $allowedStatuses, true)
+        ) {
+            $query->where('status', $statusInput);
         }
 
-        if ($request->filled('classification_id')) {
-            $query->where(
-                'classification_id',
-                $request->input('classification_id')
+        // Filter by classification.
+        $classificationInput = $request->input('classification_id');
+
+        if (
+            is_scalar($classificationInput)
+            && filter_var($classificationInput, FILTER_VALIDATE_INT) !== false
+        ) {
+            $query->where('classification_id', $classificationInput);
+        }
+
+        // Only allow approved sorting columns.
+        $allowedSortColumns = [
+            'name' => 'name',
+            'classification' => 'classification',
+            'version' => 'version',
+            'effective_from' => 'effective_from',
+            'status' => 'status',
+            'created_at' => 'created_at',
+        ];
+
+        $sortInput = $request->input('sort_by', 'effective_from');
+
+        $sortBy = is_string($sortInput)
+            ? $sortInput
+            : 'effective_from';
+
+        if (! array_key_exists($sortBy, $allowedSortColumns)) {
+            $sortBy = 'effective_from';
+        }
+
+        // Only allow ascending or descending sorting.
+        $directionInput = $request->input('sort_direction', 'desc');
+
+        $sortDirection = is_string($directionInput)
+            ? strtolower($directionInput)
+            : 'desc';
+
+        if (! in_array($sortDirection, ['asc', 'desc'], true)) {
+            $sortDirection = 'desc';
+        }
+
+        // Apply the selected sorting.
+        if ($sortBy === 'classification') {
+            $query->orderBy(
+                ConcessionaireClassification::query()
+                    ->select('name')
+                    ->whereColumn(
+                        'concessionaire_classifications.id',
+                        'water_rates.classification_id'
+                    ),
+                $sortDirection
+            );
+        } else {
+            $query->orderBy(
+                $allowedSortColumns[$sortBy],
+                $sortDirection
             );
         }
 
+        // Stable secondary ordering.
+        if ($sortBy === 'effective_from') {
+            $query->orderByDesc('version');
+        }
+
+        $query->orderByDesc('id');
+
         $waterRates = $query
-            ->orderByDesc('effective_from')
-            ->orderByDesc('version')
             ->paginate(10)
             ->withQueryString();
 
@@ -79,7 +147,9 @@ class WaterRateController extends Controller
         return view('water-rates.index', compact(
             'waterRates',
             'classifications',
-            'statistics'
+            'statistics',
+            'sortBy',
+            'sortDirection'
         ));
     }
 
@@ -153,7 +223,6 @@ class WaterRateController extends Controller
         $tiers = $this->tierValidator->validate($validated['tiers']);
 
         DB::transaction(function () use ($validated, $tiers, $request) {
-            // Serialize tariff creation for this classification.
             $classification = ConcessionaireClassification::query()
                 ->lockForUpdate()
                 ->findOrFail($validated['classification_id']);
@@ -164,7 +233,6 @@ class WaterRateController extends Controller
                 ]);
             }
 
-            // Reject conflicting effective periods.
             $this->periodValidator->assertNoOverlap(
                 $classification->id,
                 $validated['effective_from'],
@@ -260,7 +328,6 @@ class WaterRateController extends Controller
         $tiers = $this->tierValidator->validate($validated['tiers']);
 
         DB::transaction(function () use ($waterRate, $validated, $tiers) {
-            // Lock the classification first, matching the creation workflow.
             ConcessionaireClassification::query()
                 ->lockForUpdate()
                 ->findOrFail($waterRate->classification_id);
@@ -273,7 +340,6 @@ class WaterRateController extends Controller
                 abort(403, 'Only draft tariffs can be edited.');
             }
 
-            // Ignore this tariff while checking its replacement period.
             $this->periodValidator->assertNoOverlap(
                 $lockedRate->classification_id,
                 $validated['effective_from'],
