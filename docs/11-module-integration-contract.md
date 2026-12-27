@@ -1,7 +1,7 @@
 # AQUORA Module Integration Contract
 
 Document ID: AQUORA-MIC-011
-Version: 1.0
+Version: 1.1
 
 ## 1. Purpose
 
@@ -89,30 +89,34 @@ Never rely solely on hidden navigation links.
 
 ## 4. Member 1 - Balbada
 
-Models:
+Implemented models:
 
 - User
 - ActivityLog
 - CorrectionRequest
 - SystemSetting
 
-Controllers:
+Implemented controllers:
 
 - DashboardController
-- UserController
+- EmployeeController
+- ProfileController
 - ActivityLogController
 - CorrectionRequestController
+- StaffCorrectionController
 - SystemSettingController
 
 Route name prefixes:
 
 - dashboard
 - users
+- profile
 - activity-logs
 - correction-requests
+- staff-corrections
 - system-settings
 
-Proposed services:
+Implemented services:
 
 - EmployeeManagementService
 - AuditService
@@ -121,26 +125,38 @@ Proposed services:
 
 Responsibilities:
 
-- Employee account management.
+- Employee account management and validated directory sorting.
 - Role and designation enforcement.
 - Last active administrator protection.
-- Administrative account creation.
-- Temporary password management.
-- Shared audit recording.
-- Correction approval and execution coordination.
-- Shared system settings.
-- Dashboard integration.
-- Shared interface maintenance.
+- Administrative account creation and password recovery.
+- Audited administrator-authorized employee updates.
+- Staff profile correction submission and tracking.
+- Correction approval, rejection and employee correction execution.
+- Shared activity logging and read-only audit viewing.
+- Shared system settings and payment allowance management.
+- Shared responsive interface maintenance.
+- Role-specific dashboard foundation.
+- Final cross-module dashboard and navigation integration.
 
 Shared service operations:
 
-AuditService::record
-CorrectionService::approve
-CorrectionService::reject
-SystemSettingService::get
+- AuditService::record
+- CorrectionService::submit
+- CorrectionService::approve
+- CorrectionService::reject
+- CorrectionService::execute
+- SystemSettingService::get
+- SystemSettingService::paymentAllowanceDays
+- SystemSettingService::abnormalConsumptionMultiplier
+- SystemSettingService::abnormalConsumptionPeriods
 
-Audit records must exclude passwords, tokens,
-session payloads and private financial credentials.
+Audit records must exclude passwords, tokens, session payloads and private financial credentials. Do not include secrets in descriptions or reasons. Record audit events within the same database transaction as the associated business operation where applicable.
+
+CorrectionService currently executes supported employee profile corrections. Execution involving records owned by other modules requires coordinated implementation with their respective owners.
+
+SystemSettingService provides the payment allowance and abnormal consumption configuration needed by dependent modules. Existing issued bills retain their original due dates.
+
+See 13-member1-independent-implementation.md for current service conventions and independent verification evidence.
 
 ## 5. Member 2 - Calderon
 
@@ -519,6 +535,13 @@ Existing reusable Blade components:
 - x-primary-button
 - x-secondary-button
 - x-danger-button
+- x-compact-filters
+- x-record-cards
+- x-modal
+
+The application layout renders one shared flash-message component. Keep field-specific validation errors beside their corresponding controls.
+
+Use compact-filters with the approved responsive filter layout classes. Reuse record-cards for responsive tables with appropriate field labels and accessible record actions.
 
 Shared CSS classes:
 
@@ -650,7 +673,11 @@ a transaction that may be retried.
 
 Operational timezone: Asia/Manila.
 
-Store event timestamps consistently.
+Laravel application timezone and the PostgreSQL application connection timezone are UTC. Display operational timestamps in Asia/Manila.
+
+Use App\Support\ManilaDay::startUtc and App\Support\ManilaDay::nextStartUtc to construct inclusive lower and exclusive upper timestamp boundaries for Manila calendar dates.
+
+Keep date-only business fields and billing periods as their intended calendar dates.
 
 Billing period: first calendar day of the month.
 
@@ -717,14 +744,12 @@ authoritative business calculation service.
 The existing authentication, middleware, shared layout,
 Blade components and dashboard foundation are implemented.
 
-Operational models, controllers and services listed
-in this document are proposed implementation interfaces.
+The Member 1 models, controllers and services listed in Section 4 have been implemented for their independent scope.
 
-Their exact PHP parameter types, return types and
-exception contracts must be coordinated before
-dependent implementations are finalized.
+Other module interfaces retain their documented contracts and must be compared with the responsible members' implementations during repository inspection.
 
-This document does not claim that operational modules
-have already been implemented or tested.
+Exact parameter types, return values, authorization requirements and exception behavior must be coordinated before dependent integrations are finalized.
+
+Independent implementation and verification do not establish complete cross-module acceptance.
 
 No approved business rule may be silently changed.

@@ -1,7 +1,7 @@
 # AQUORA Physical Database Contract
 
 Document ID: AQUORA-PDB-009
-Version: 1.0
+Version: 1.1
 Database: PostgreSQL
 Database name: aquora
 
@@ -49,6 +49,16 @@ of the corresponding calendar month.
 Event timestamps use TIMESTAMPTZ.
 
 Business dates and reporting boundaries use Asia/Manila.
+
+Laravel application time and the PostgreSQL application connection use UTC. Event timestamps represent absolute instants.
+
+Convert timestamps to Asia/Manila for operational display. When filtering timestamp records by Manila calendar date, use the UTC start of the selected day as an inclusive lower bound and the UTC start of the following day as an exclusive upper bound.
+
+The shared App\Support\ManilaDay utility provides these boundaries.
+
+The existing Laravel timestamp-without-time-zone columns in users are retained and application-generated values are interpreted as UTC. No historical timestamp conversion or schema rewrite is introduced by this implementation note.
+
+Historical demonstration timestamps created before the PostgreSQL connection timezone correction may require separate assessment. Preserve the original records unless an evidence-based remediation is explicitly reviewed.
 
 ## 3. Numeric Standards
 

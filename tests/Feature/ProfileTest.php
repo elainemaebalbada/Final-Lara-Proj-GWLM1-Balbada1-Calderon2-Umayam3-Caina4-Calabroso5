@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Enums\UserRole;
-use App\Enums\StaffDesignation;
 use App\Enums\UserStatus;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -26,10 +25,11 @@ class ProfileTest extends TestCase
 
     public function test_personal_information_can_be_updated(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
 
         $this->actingAs($user)
             ->patch('/profile', [
+                'reason' => 'Verified profile details',
                 'first_name' => 'Updated',
                 'middle_name' => 'Sample',
                 'last_name' => 'Employee',
@@ -49,10 +49,11 @@ class ProfileTest extends TestCase
 
     public function test_middle_name_and_contact_are_optional(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
 
         $this->actingAs($user)
             ->patch('/profile', [
+                'reason' => 'Verified profile details',
                 'first_name' => 'Sample',
                 'middle_name' => null,
                 'last_name' => 'Employee',
@@ -69,10 +70,11 @@ class ProfileTest extends TestCase
 
     public function test_required_names_cannot_be_empty(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
 
         $this->actingAs($user)
             ->patch('/profile', [
+                'reason' => 'Verified profile details',
                 'first_name' => '',
                 'last_name' => '',
             ])
@@ -84,13 +86,14 @@ class ProfileTest extends TestCase
 
     public function test_employee_cannot_change_assigned_permissions(): void
     {
-        $user = User::factory()->collector()->create();
+        $user = User::factory()->admin()->create();
 
         $this->actingAs($user)
             ->patch('/profile', [
+                'reason' => 'Verify restricted fields',
                 'first_name' => $user->first_name,
                 'last_name' => $user->last_name,
-                'role' => 'ADMIN',
+                'role' => 'STAFF',
                 'designation' => 'TREASURER',
                 'status' => 'INACTIVE',
                 'must_change_password' => true,
@@ -104,12 +107,9 @@ class ProfileTest extends TestCase
 
         $user->refresh();
 
-        $this->assertSame(UserRole::STAFF, $user->role);
+        $this->assertSame(UserRole::ADMIN, $user->role);
 
-        $this->assertSame(
-            StaffDesignation::COLLECTOR,
-            $user->designation
-        );
+        $this->assertNull($user->designation);
 
         $this->assertSame(UserStatus::ACTIVE, $user->status);
         $this->assertFalse($user->must_change_password);
@@ -117,13 +117,14 @@ class ProfileTest extends TestCase
 
     public function test_employee_cannot_change_registered_email_or_number(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
 
         $email = $user->email;
         $employeeNumber = $user->employee_number;
 
         $this->actingAs($user)
             ->patch('/profile', [
+                'reason' => 'Verify restricted fields',
                 'first_name' => $user->first_name,
                 'last_name' => $user->last_name,
                 'email' => 'changed@example.com',

@@ -1,5 +1,6 @@
 import './bootstrap';
 
+import workspace from './workspace';
 import Alpine from 'alpinejs';
 import Chart from 'chart.js/auto';
 
@@ -73,6 +74,7 @@ function initializeDashboardCharts() {
     });
 }
 
+Alpine.data('aquoraWorkspace', workspace);
 Alpine.start();
 
 if (document.readyState === 'loading') {
