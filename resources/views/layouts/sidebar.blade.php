@@ -81,7 +81,11 @@
                 :class="sidebarCollapsed ? 'lg:flex' : ''"
                 class="hidden items-center justify-center">
 
-                <x-application-logo class="h-9 w-9 text-aquora-300" />
+                <img
+                    src="{{ asset('images/aquora-icon.png') }}"
+                    alt=""
+                    class="h-10 w-10 object-contain"
+                >
 
             </span>
 
