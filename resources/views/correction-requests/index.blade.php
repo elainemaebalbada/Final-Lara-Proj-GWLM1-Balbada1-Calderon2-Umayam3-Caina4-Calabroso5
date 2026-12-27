@@ -1,6 +1,6 @@
 <x-app-layout>
 
-    <div class="mx-auto max-w-7xl space-y-4">
+    <div class="w-full max-w-none space-y-4">
 
         <div>
             <h1 class="aq-page-title">
@@ -20,13 +20,12 @@
                 ['Rejected', $rejectedRequests, 'Rejected requests'],
                 ['Executed', $executedRequests, 'Changes applied'],
             ] as [$label, $count, $description])
-                <div class="aq-card p-3 first:col-span-2 sm:p-4 xl:first:col-span-1">
-                    <p class="text-xs font-medium text-slate-500">{{ $label }}</p>
-                    <p class="mt-1 text-xl font-bold text-aquora-900">
-                        {{ number_format($count) }}
-                    </p>
-                    <p class="mt-1 text-[11px] text-slate-500">{{ $description }}</p>
-                </div>
+                <x-stat-card
+                    class="first:col-span-2 xl:first:col-span-1"
+                    :label="$label"
+                    :value="number_format($count)"
+                    :description="$description"
+                />
             @endforeach
         </div>
 
@@ -35,7 +34,7 @@
             <div class="border-b border-slate-200 px-4 py-3 sm:px-5">
                 <h2 class="text-base font-semibold text-slate-900">Search and Filters</h2>
                 <p class="mt-1 text-xs text-slate-500">
-                    Find requests by number, employee, entity, status, or date.
+                    Find requests by number, employee, record, status, or date.
                 </p>
             </div>
 
@@ -52,7 +51,7 @@
                                name="search"
                                type="search"
                                value="{{ request('search') }}"
-                               placeholder="Request number, employee, entity..."
+                               placeholder="Request number, employee, record..."
                                class="aq-input w-full">
                     </div>
 
@@ -82,7 +81,7 @@
                             @foreach ($correctionTypes as $type)
                                 <option value="{{ $type }}"
                                     @selected(request('correction_type') === $type)>
-                                    {{ str_replace('_', ' ', $type) }}
+                                    {{ \Illuminate\Support\Str::headline(strtolower($type)) }}
                                 </option>
                             @endforeach
                         </select>
@@ -154,7 +153,7 @@
             @else
                 <x-record-cards>
                     <div class="w-full overflow-x-auto">
-                        <table role="table" class="aq-list w-full min-w-[950px] divide-y divide-slate-200">
+                        <table role="table" class="aq-workspace-table aq-list w-full min-w-[950px] divide-y divide-slate-200">
                             <thead role="rowgroup" class="bg-slate-50">
                                 <tr role="row" class="text-left text-[11px] font-semibold uppercase tracking-wide text-slate-600">
                                     <th role="columnheader" scope="col" class="whitespace-nowrap px-4 py-3">Date</th>
@@ -191,16 +190,11 @@
                                         </td>
 
                                         <td role="cell" class="px-4 py-3 text-xs text-slate-600"><span class="aq-field-label" aria-hidden="true">Correction Type</span>
-                                            {{ str_replace('_', ' ', $correction->correction_type) }}
+                                            {{ \Illuminate\Support\Str::headline(strtolower($correction->correction_type)) }}
                                         </td>
 
                                         <td role="cell" class="px-4 py-3 text-xs text-slate-600"><span class="aq-field-label" aria-hidden="true">Affected Record</span>
-                                            <span class="font-medium text-slate-700">
-                                                {{ $correction->entity_type }}
-                                            </span>
-                                            <span class="mt-0.5 block text-[11px] text-slate-400">
-                                                {{ $correction->entity_key }}
-                                            </span>
+                                            <x-correction-record-label :correction="$correction" />
                                         </td>
 
                                         <td role="cell" class="whitespace-nowrap px-4 py-3"><span class="aq-field-label" aria-hidden="true">Status</span>
@@ -220,9 +214,11 @@
                     </div>
                 </x-record-cards>
 
-                <div class="border-t border-slate-200 px-4 py-3 sm:px-5">
-                    {{ $requests->links() }}
-                </div>
+                @if ($requests->hasPages())
+                    <div class="border-t border-slate-200 px-4 py-3 sm:px-5">
+                        {{ $requests->links() }}
+                    </div>
+                @endif
             @endif
         </section>
     </div>

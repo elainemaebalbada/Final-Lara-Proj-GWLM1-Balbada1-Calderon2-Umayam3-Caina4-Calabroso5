@@ -1,11 +1,28 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html data-aq-sidebar-key="aquora:sidebar-collapsed:{{ auth()->id() }}" lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     <title>{{ config('app.name', 'AQUORA') }} | Workspace</title>
+
+    <script>
+        (() => {
+            const root = document.documentElement;
+            let collapsed = '0';
+
+            try {
+                collapsed = sessionStorage.getItem(
+                    root.dataset.aqSidebarKey
+                ) === '1' ? '1' : '0';
+            } catch {
+                // Use the expanded sidebar when storage is unavailable.
+            }
+
+            root.dataset.aqSidebarCollapsed = collapsed;
+        })();
+    </script>
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('styles')
@@ -15,7 +32,7 @@
     <div x-data="aquoraWorkspace"
          @keydown.escape.window="closeDrawer()"
          @keydown.tab.window="cycleFocus($event)"
-         class="min-h-screen bg-slate-50">
+         class="min-h-screen bg-slate-50 bg-gradient-to-br from-[#e8f4f2] via-[#f2f7f7] to-slate-50 print:!bg-none print:!bg-white">
 
         <div
             x-show="sidebarOpen"
@@ -28,7 +45,39 @@
 
         @include('layouts.sidebar')
 
-        <div :inert="sidebarOpen ? '' : null"
+        <script>
+            (() => {
+                if (!window.matchMedia('(min-width: 1024px)').matches) {
+                    return;
+                }
+
+                const navigation = document.querySelector(
+                    '#aquora-sidebar nav[data-scroll-key]'
+                );
+
+                if (!navigation) return;
+
+                try {
+                    const saved = sessionStorage.getItem(
+                        navigation.dataset.scrollKey
+                    );
+
+                    if (saved === null || saved.trim() === '') {
+                        return;
+                    }
+
+                    const position = Number(saved);
+
+                    if (Number.isFinite(position) && position >= 0) {
+                        navigation.scrollTop = position;
+                    }
+                } catch {
+                    // Continue using the default scroll position.
+                }
+            })();
+        </script>
+
+        <div id="aquora-shell" :inert="sidebarOpen ? '' : null"
              :class="sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'" class="flex min-h-screen min-w-0 flex-col pt-[65px] transition-all duration-200 print:!pl-0 print:!pt-0">
 
             @include('layouts.navigation')

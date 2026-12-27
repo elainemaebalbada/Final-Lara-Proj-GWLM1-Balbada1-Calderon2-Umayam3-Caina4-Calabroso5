@@ -5,40 +5,61 @@
 
 @php
     $value = $status instanceof \BackedEnum
-        ? $status->value
+        ? (string) $status->value
         : (string) $status;
 
     $normalized = strtoupper(
-        str_replace([' ', '-'], '_', $value)
+        str_replace([' ', '-'], '_', trim($value))
     );
 
-    $variant = match (true) {
-        $status === \App\Enums\CorrectionStatus::APPROVED => 'aq-badge-info',
-        $status === \App\Enums\UserStatus::INACTIVE => 'aq-badge-danger',
-        default => match ($normalized) {
-            'ACTIVE', 'PAID', 'RECONCILED', 'COMPLETED',
-            'APPROVED', 'RESOLVED', 'VALID', 'EXECUTED'
-                => 'aq-badge-success',
+    $variant = match ($normalized) {
+        'ACTIVE',
+        'PAID',
+        'RECONCILED',
+        'COMPLETED',
+        'RESOLVED',
+        'VALID',
+        'EXECUTED'
+            => 'aq-badge-success',
 
-            'PENDING', 'PARTIALLY_PAID', 'FLAGGED',
-            'UNDER_REVIEW', 'PENDING_APPROVAL'
-                => 'aq-badge-warning',
+        'APPROVED',
+        'SUBMITTED',
+        'ISSUED',
+        'SCHEDULED',
+        'RECORDED',
+        'BILLED'
+            => 'aq-badge-info',
 
-            'OVERDUE', 'REJECTED', 'CANCELLED',
-            'REVERSED', 'DISCREPANCY', 'VOIDED'
-                => 'aq-badge-danger',
+        'PENDING',
+        'PENDING_APPROVAL',
+        'UNPAID',
+        'PARTIALLY_PAID',
+        'FLAGGED',
+        'OPEN',
+        'UNDER_REVIEW'
+            => 'aq-badge-warning',
 
-            'SUBMITTED', 'ISSUED', 'SCHEDULED',
-            'RECORDED', 'BILLED'
-                => 'aq-badge-info',
+        'INACTIVE',
+        'OVERDUE',
+        'REJECTED',
+        'CANCELLED',
+        'REVERSED',
+        'DISCREPANCY',
+        'VOIDED'
+            => 'aq-badge-danger',
 
-            default => 'aq-badge-neutral',
-        },
+        default => 'aq-badge-neutral',
     };
 
-    $display = $label ?? \Illuminate\Support\Str::headline($value);
+    $display = $label
+        ?? ($value !== ''
+            ? \Illuminate\Support\Str::headline(strtolower($value))
+            : 'Unknown');
 @endphp
 
-<span {{ $attributes->class(['aq-badge whitespace-nowrap', $variant]) }}>
+<span {{ $attributes->class([
+    'aq-badge whitespace-nowrap',
+    $variant,
+]) }}>
     {{ $display }}
 </span>

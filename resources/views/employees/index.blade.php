@@ -219,7 +219,7 @@
 
             <x-record-cards>
                 <div class="overflow-x-auto">
-                    <table role="table" class="aq-list w-full min-w-[1050px] text-left">
+                    <table role="table" class="aq-workspace-table aq-list w-full min-w-[1050px] text-left">
 
                         <thead role="rowgroup" class="bg-slate-50">
                             <tr role="row" class="text-[10px] font-bold uppercase tracking-wider text-slate-500">
@@ -276,9 +276,7 @@
                                     </td>
 
                                     <td role="cell" class="px-4 py-4"><span class="aq-field-label" aria-hidden="true">Role</span>
-                                        <span class="inline-flex min-w-[90px] items-center justify-center whitespace-nowrap rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-[11px] font-medium leading-none text-slate-700">
-                                            {{ $employee->role?->label() ?? 'Unassigned' }}
-                                        </span>
+                                        <x-role-badge :role="$employee->role" :label="$employee->role?->label() ?? 'Unassigned'" class="min-w-[90px] justify-center" />
                                     </td>
 
                                     <td role="cell" class="px-4 py-4 text-xs text-slate-600"><span class="aq-field-label" aria-hidden="true">Designation</span>

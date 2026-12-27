@@ -307,7 +307,7 @@
 .aq-profile {
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: 16px;
     min-width: 0;
     container-type: inline-size;
 }
@@ -315,8 +315,8 @@
 .aq-profile-banner {
     position: relative;
     overflow: hidden;
-    padding: 26px;
-    border-radius: 14px;
+    padding: 16px 20px;
+    border-radius: 12px;
     color: white;
     background: linear-gradient(
         115deg,
@@ -324,7 +324,7 @@
         #115e59 65%,
         #0f766e 100%
     );
-    box-shadow: 0 6px 20px rgba(19, 78, 74, 0.09);
+    box-shadow: 0 3px 12px rgba(19, 78, 74, 0.08);
 }
 
 .aq-profile-avatar {
@@ -332,15 +332,14 @@
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    width: 78px;
-    height: 78px;
+    width: 52px;
+    height: 52px;
     border-radius: 50%;
     border: 1px solid rgba(255, 255, 255, 0.28);
     background: rgba(255, 255, 255, 0.13);
-    backdrop-filter: blur(12px);
     color: #ffffff;
-    font-size: 26px;
-    font-weight: 700;
+    font-size: 18px;
+    font-weight: 600;
 }
 
 .aq-profile-decoration,
@@ -353,52 +352,52 @@
 }
 
 .aq-profile-decoration {
-    width: 340px;
-    height: 340px;
-    right: -80px;
-    top: -155px;
+    width: 260px;
+    height: 260px;
+    right: -50px;
+    top: -145px;
 }
 
 .aq-profile-decoration-small {
-    width: 230px;
-    height: 230px;
-    right: 100px;
-    bottom: -175px;
+    width: 180px;
+    height: 180px;
+    right: 80px;
+    bottom: -145px;
 }
 
 .aq-profile-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: stretch;
-    gap: 18px;
+    gap: 16px;
 }
 
 .aq-profile-card {
     display: flex;
     flex-direction: column;
     min-width: 0;
-    padding: 22px;
-    border: 1px solid rgba(203, 213, 225, 0.75);
-    border-radius: 14px;
-    background: linear-gradient(
-        145deg,
-        rgba(255, 255, 255, 0.97),
-        rgba(240, 253, 250, 0.68)
-    );
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    box-shadow:
-        0 4px 18px rgba(15, 23, 42, 0.045),
-        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    padding: 16px;
+    border: 1px solid #d5dee2;
+    border-radius: 12px;
+    background: #ffffff;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.035);
 }
 
 .aq-profile-card-heading {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding-bottom: 18px;
-    margin-bottom: 20px;
-    border-bottom: 1px solid rgba(203, 213, 225, 0.65);
+    gap: 10px;
+    padding: 12px 16px;
+    margin: -16px -16px 12px;
+    border-radius: 11px 11px 0 0;
+    border-bottom: 1px solid #d5dee2;
+    background: #f5f7f8;
+}
+
+.aq-profile-card-heading .aq-section-title {
+    font-size: 16px;
+    line-height: 1.4;
+    font-weight: 600;
 }
 
 .aq-profile-icon {
@@ -406,45 +405,106 @@
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    width: 42px;
-    height: 42px;
-    border-radius: 11px;
-    background: rgba(204, 251, 241, 0.8);
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: #e6f7f3;
     color: #0f766e;
-    border: 1px solid rgba(153, 246, 228, 0.65);
+    border: 1px solid #c8ebe4;
+}
+
+.aq-profile-icon svg {
+    width: 17px;
+    height: 17px;
 }
 
 .aq-profile-form {
     display: flex;
     flex: 1;
     flex-direction: column;
-    gap: 20px;
+    gap: 12px;
     min-width: 0;
 }
 
-.aq-profile-form input {
-    min-height: 43px;
-    background-color: rgba(255, 255, 255, 0.85);
+.aq-profile-form > .grid {
+    gap: 12px;
+}
+
+.aq-profile-form .aq-label {
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+.aq-profile-form input.aq-input {
+    min-height: 36px;
+    padding-top: 7px;
+    padding-bottom: 7px;
+    font-size: 13px;
+    line-height: 1.4;
+    background-color: #ffffff;
+}
+
+.aq-profile-form textarea.aq-input {
+    min-height: 54px;
+    padding: 8px 10px;
+    font-size: 13px;
+    line-height: 1.45;
+    resize: vertical;
+}
+
+.aq-profile-form > .space-y-4 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 10px;
 }
 
 .aq-profile-assigned {
-    padding: 16px;
-    border: 1px solid rgba(153, 246, 228, 0.55);
-    border-radius: 11px;
-    background: rgba(240, 253, 250, 0.85);
+    padding: 12px;
+    border: 1px solid #cde8e3;
+    border-radius: 9px;
+    background: #f1faf8;
+}
+
+.aq-profile-assigned .mb-4 {
+    margin-bottom: 8px;
+}
+
+.aq-profile-assigned dl {
+    gap: 10px;
+}
+
+.aq-profile-assigned ul {
+    margin-top: 8px;
+}
+
+.aq-profile-assigned ul > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 4px;
+}
+
+.aq-profile-assigned p {
+    margin-top: 8px;
+    padding-top: 8px;
 }
 
 .aq-profile-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
     margin-top: auto;
     padding-top: 4px;
 }
 
-.aq-profile-actions button {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    font-size: 14px;
+.aq-profile-actions button,
+.aq-profile-form > a.aq-button-primary {
+    width: auto;
+    min-height: 36px;
+    padding: 7px 14px;
+    font-size: 13px;
     font-weight: 600;
+}
+
+.aq-profile-form > a.aq-button-primary {
+    align-self: flex-end;
 }
 
 @container (max-width: 760px) {
@@ -454,27 +514,372 @@
 }
 
 @media (max-width: 640px) {
-    .aq-profile {
-        gap: 14px;
-    }
-
+    .aq-profile,
     .aq-profile-grid {
-        gap: 14px;
-    }
-
-    .aq-profile-card {
-        padding: 17px;
+        gap: 12px;
     }
 
     .aq-profile-banner {
-        padding: 20px;
+        padding: 14px;
     }
 
     .aq-profile-avatar {
-        width: 60px;
-        height: 60px;
-        font-size: 21px;
+        width: 44px;
+        height: 44px;
+        font-size: 16px;
+    }
+
+    .aq-profile-form input.aq-input,
+    .aq-profile-actions button,
+    .aq-profile-form > a.aq-button-primary {
+        min-height: 44px;
+    }
+
+    .aq-profile-actions button,
+    .aq-profile-form > a.aq-button-primary {
+        width: 100%;
     }
 }
 
 /* AQUORA PROFILE END */
+
+
+/* AQUORA SHARED WORKSPACE TABLES */
+
+table.aq-workspace-table {
+    width: 100%;
+    font-family: inherit;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #475569;
+}
+
+table.aq-workspace-table > thead {
+    background-color: #f8fafc;
+}
+
+table.aq-workspace-table > thead > tr > th {
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 16px;
+    letter-spacing: 0.025em;
+    text-transform: uppercase;
+    color: #475569;
+    text-align: left;
+}
+
+table.aq-workspace-table > thead > tr > th.text-right {
+    text-align: right;
+}
+
+table.aq-workspace-table > thead > tr > th.text-center {
+    text-align: center;
+}
+
+/* END AQUORA SHARED WORKSPACE TABLES */
+
+
+/* AQUORA SHARED SECTION HEADERS */
+
+@media screen {
+
+    /* Section card boundaries */
+    #main-content :is(
+        .aq-card,
+        .rounded-xl.bg-white,
+        .rounded-2xl.bg-white
+    ):has(> :is(
+        div.border-b:has(h2, h3),
+        header.border-b:has(h2, h3),
+        h2.border-b,
+        h3.border-b
+    )):not(.aq-receipt-paper, .aq-receipt-document) {
+        border-color: #b8d6d1;
+    }
+
+    /* Section header background */
+    #main-content .aq-section-header,
+    #main-content :is(
+        .aq-card,
+        .rounded-xl.bg-white,
+        .rounded-2xl.bg-white
+    ):not(.aq-receipt-paper, .aq-receipt-document)
+        > :is(
+            div.border-b:has(h2, h3),
+            header.border-b:has(h2, h3),
+            h2.border-b,
+            h3.border-b
+        ) {
+        background-color: #cce5e1;
+        border-bottom-color: #b8d6d1;
+    }
+
+    /* Section header corners */
+    #main-content .aq-section-header:first-child,
+    #main-content :is(
+        .aq-card,
+        .rounded-xl.bg-white,
+        .rounded-2xl.bg-white
+    ):not(.aq-receipt-paper, .aq-receipt-document)
+        > :is(
+            div.border-b:has(h2, h3),
+            header.border-b:has(h2, h3),
+            h2.border-b,
+            h3.border-b
+        ):first-child {
+        border-top-left-radius: inherit;
+        border-top-right-radius: inherit;
+    }
+}
+
+/* END AQUORA SHARED SECTION HEADERS */
+
+
+/* AQUORA TABLE CARD OUTLINES */
+
+@media screen {
+    #main-content :is(
+        .aq-card,
+        .rounded-xl.bg-white,
+        .rounded-2xl.bg-white
+    ):has(table):not(
+        .aq-receipt-paper,
+        .aq-receipt-document,
+        :focus-visible
+    ) {
+        outline: 1px solid #8eada9;
+        outline-offset: -1px;
+    }
+}
+
+/* END AQUORA TABLE CARD OUTLINES */
+
+
+/* AQUORA STABLE WORKSPACE NAVIGATION */
+
+@media screen {
+
+    #aquora-shell,
+    #aquora-topbar {
+        transition: none;
+    }
+}
+
+@media screen and (min-width: 1024px) {
+
+    :root {
+        --aq-desktop-sidebar-width: 16rem;
+    }
+
+    html[data-aq-sidebar-collapsed="1"] {
+        --aq-desktop-sidebar-width: 5rem;
+    }
+
+    #aquora-sidebar {
+        width: var(--aq-desktop-sidebar-width);
+        transition: none;
+    }
+
+    #aquora-shell {
+        padding-left: var(--aq-desktop-sidebar-width);
+    }
+
+    #aquora-topbar {
+        left: var(--aq-desktop-sidebar-width);
+    }
+
+    /* Keep the desktop sidebar visible during initialization. */
+    #aquora-sidebar[x-cloak] {
+        display: flex !important;
+    }
+
+    /* Apply the collapsed appearance before Alpine starts. */
+    html[data-aq-sidebar-collapsed="1"]
+        #aquora-sidebar [data-aq-collapse-hide] {
+        display: none !important;
+    }
+
+    html[data-aq-sidebar-collapsed="1"]
+        #aquora-sidebar [data-aq-collapse-show] {
+        display: flex !important;
+    }
+
+    html[data-aq-sidebar-collapsed="1"]
+        #aquora-sidebar [data-aq-collapse-center] {
+        justify-content: center;
+        padding-inline: 0;
+    }
+}
+
+/* END AQUORA STABLE WORKSPACE NAVIGATION */
+
+/* AQUORA EMPLOYEE MANAGEMENT START */
+
+.aq-employee-manage {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+}
+
+.aq-employee-manage .aq-manage-summary,
+.aq-employee-manage .aq-manage-panel {
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid #d5dee2;
+    border-radius: 12px;
+    background: #ffffff;
+}
+
+.aq-manage-summary > .grid {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #e2e8f0;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+    gap: 12px;
+}
+
+.aq-manage-summary > .grid > div {
+    padding: 2px 12px;
+    border: 0;
+    border-left: 2px solid #b9d9d3;
+    border-radius: 0;
+    background: transparent;
+}
+
+.aq-manage-summary > .grid > div > p + p {
+    margin-top: 3px;
+}
+
+.aq-manage-panel > h2 {
+    font-size: 16px;
+    line-height: 22px;
+    font-weight: 600;
+}
+
+.aq-manage-panel > h2 + p {
+    margin-top: 4px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 12px;
+    line-height: 18px;
+}
+
+.aq-employee-form {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: 12px;
+    margin-top: 12px;
+    min-width: 0;
+}
+
+.aq-employee-form .grid {
+    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+}
+
+.aq-employee-manage .aq-label {
+    font-size: 12px;
+    line-height: 17px;
+    font-weight: 500;
+    margin-bottom: 5px;
+}
+
+.aq-employee-manage .aq-input {
+    min-height: 36px;
+    padding: 7px 11px;
+    font-size: 13px;
+    line-height: 20px;
+    border-radius: 7px;
+}
+
+.aq-employee-manage select.aq-input {
+    padding-right: 32px;
+}
+
+.aq-employee-manage textarea.aq-input {
+    height: 58px;
+    min-height: 58px;
+    resize: vertical;
+}
+
+.aq-employee-manage .aq-button-primary,
+.aq-employee-manage .aq-button-secondary,
+.aq-employee-manage .aq-button-danger {
+    min-height: 36px;
+    padding: 7px 12px;
+    font-size: 12px;
+    line-height: 20px;
+    border-radius: 7px;
+}
+
+.aq-employee-form > .border-t {
+    padding-top: 10px;
+    margin-top: auto;
+}
+
+.aq-employee-form > .rounded-lg,
+.aq-manage-panel > .rounded-lg {
+    padding: 10px 12px;
+    font-size: 12px;
+    line-height: 18px;
+}
+
+.aq-manage-security-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+    gap: 14px;
+    align-items: stretch;
+}
+
+.aq-manage-security-grid > .aq-manage-panel {
+    display: flex;
+    flex-direction: column;
+}
+
+@media (max-width: 640px) {
+    .aq-employee-manage .aq-manage-panel,
+    .aq-employee-manage .aq-manage-summary {
+        padding: 12px;
+    }
+
+    .aq-employee-manage .aq-input {
+        min-height: 40px;
+    }
+
+    .aq-employee-manage button {
+        min-height: 40px;
+    }
+}
+
+/* AQUORA EMPLOYEE MANAGEMENT END */
+
+/* AQUORA EMPLOYEE SECTION HEADERS START */
+
+.aq-employee-manage .aq-manage-panel-heading {
+    margin: -16px -16px 0;
+    padding: 11px 16px;
+}
+
+.aq-manage-panel-heading h2 {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 22px;
+}
+
+.aq-manage-panel-heading p {
+    margin-top: 4px;
+    font-size: 12px;
+    line-height: 18px;
+}
+
+@media (max-width: 640px) {
+    .aq-employee-manage .aq-manage-panel-heading {
+        margin: -12px -12px 0;
+        padding: 10px 12px;
+    }
+}
+
+/* AQUORA EMPLOYEE SECTION HEADERS END */

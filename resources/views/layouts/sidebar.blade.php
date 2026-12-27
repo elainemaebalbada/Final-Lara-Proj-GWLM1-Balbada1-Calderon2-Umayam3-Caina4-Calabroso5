@@ -70,7 +70,7 @@
            aria-label="AQUORA dashboard">
 
             <img
-                :class="sidebarCollapsed ? 'lg:hidden' : ''"
+                data-aq-collapse-hide :class="sidebarCollapsed ? 'lg:hidden' : ''"
                 src="{{ asset('images/aquora-logo-light.png') }}"
                 alt="AQUORA"
                 class="h-auto w-40 object-contain"
@@ -78,7 +78,7 @@
 
             <span
                 x-cloak
-                :class="sidebarCollapsed ? 'lg:flex' : ''"
+                data-aq-collapse-show :class="sidebarCollapsed ? 'lg:flex' : ''"
                 class="hidden items-center justify-center">
 
                 <img
@@ -132,7 +132,7 @@
                 <section>
 
                     <h2
-                        :class="sidebarCollapsed ? 'lg:hidden' : ''"
+                        data-aq-collapse-hide :class="sidebarCollapsed ? 'lg:hidden' : ''"
                         class="mb-2 px-3 text-[10px] font-semibold
                                uppercase tracking-[0.13em] text-aquora-300">
 
@@ -160,7 +160,7 @@
 
                                 title="{{ $item[0] }}{{ $available ? '' : ' - Coming soon' }}"
                                 aria-label="{{ $item[0] }}"
-                                :class="sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''"
+                                data-aq-collapse-center :class="sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''"
                                 class="flex min-h-10 items-center gap-3
                                        rounded-lg px-3 py-2 text-[13px]
                                        transition-colors
@@ -257,7 +257,7 @@
                                 </svg>
 
                                 <span
-                                    :class="sidebarCollapsed ? 'lg:hidden' : ''"
+                                    data-aq-collapse-hide :class="sidebarCollapsed ? 'lg:hidden' : ''"
                                     class="min-w-0 flex-1 leading-snug">
 
                                     {{ $item[0] }}
@@ -266,7 +266,7 @@
 
                                 @unless ($available)
                                     <span
-                                        :class="sidebarCollapsed ? 'lg:hidden' : ''"
+                                        data-aq-collapse-hide :class="sidebarCollapsed ? 'lg:hidden' : ''"
                                         class="text-[9px] uppercase tracking-wide opacity-70">
                                         Soon
                                     </span>
@@ -301,7 +301,7 @@
            aria-label="Employee Profile"
            title="Employee Profile"
            @if (request()->routeIs('profile.*')) aria-current="page" @endif
-           :class="sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''"
+           data-aq-collapse-center :class="sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''"
            class="flex min-w-0 items-center gap-3 rounded-lg border border-white/10
                   px-2.5 py-2 text-left transition-colors
                   focus-visible:outline focus-visible:outline-2
@@ -319,7 +319,7 @@
 
             </div>
 
-            <div :class="sidebarCollapsed ? 'lg:hidden' : ''"
+            <div data-aq-collapse-hide :class="sidebarCollapsed ? 'lg:hidden' : ''"
                  class="min-w-0 flex-1">
 
                 <p class="truncate text-xs font-semibold text-white">
@@ -332,7 +332,7 @@
 
             </div>
 
-            <svg :class="sidebarCollapsed ? 'lg:hidden' : ''"
+            <svg data-aq-collapse-hide :class="sidebarCollapsed ? 'lg:hidden' : ''"
                  class="h-4 w-4 shrink-0 text-aquora-200"
                  viewBox="0 0 24 24" fill="none" stroke="currentColor"
                  stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
@@ -352,7 +352,7 @@
             <button type="submit"
                     aria-label="Sign out"
                     title="Sign out"
-                    :class="sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''"
+                    data-aq-collapse-center :class="sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''"
                     class="flex min-h-10 w-full items-center gap-3 rounded-lg
                            px-3 py-2 text-left text-[13px] font-medium text-red-200
                            transition-colors hover:bg-red-500/15 hover:text-red-100
@@ -368,7 +368,7 @@
 
                 </svg>
 
-                <span :class="sidebarCollapsed ? 'lg:hidden' : ''">
+                <span data-aq-collapse-hide :class="sidebarCollapsed ? 'lg:hidden' : ''">
                     Sign out
                 </span>
 

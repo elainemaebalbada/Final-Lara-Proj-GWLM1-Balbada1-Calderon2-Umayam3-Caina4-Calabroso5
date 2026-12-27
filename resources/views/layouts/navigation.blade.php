@@ -1,4 +1,5 @@
 <header
+    id="aquora-topbar"
     :class="sidebarCollapsed ? 'lg:left-20' : 'lg:left-64'"
     class="fixed top-0 left-0 right-0 z-30
            border-b border-slate-200
@@ -36,7 +37,7 @@
             <button
                 type="button"
                 x-ref="collapseButton"
-                @click="sidebarCollapsed = !sidebarCollapsed"
+                @click="toggleSidebar()"
                 :aria-expanded="(!sidebarCollapsed).toString()"
                 :aria-label="sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
                 aria-controls="aquora-sidebar"
