@@ -43,7 +43,13 @@
         </style>
     @endpush
 
-    <div class="mx-auto max-w-7xl space-y-4">
+    @if ($activeTab === 'receipts' && ! $dataAvailable && request()->query('preview') === 'receipt')
+
+        @include('payments.receipt-preview')
+
+    @else
+
+    <div class="w-full max-w-none space-y-4">
 
         {{-- Page heading --}}
         <div>
@@ -182,21 +188,11 @@
                     'Remaining Balance',
                 ] as $metric)
 
-                    <div class="aq-card p-3 sm:p-4">
-
-                        <p class="text-xs font-medium text-slate-500">
-                            {{ $metric }}
-                        </p>
-
-                        <p class="mt-1 text-xl font-bold text-aquora-900">
-                            —
-                        </p>
-
-                        <p class="mt-1 text-[11px] text-slate-500">
-                            Data unavailable
-                        </p>
-
-                    </div>
+                    <x-stat-card
+                        :label="$metric"
+                        value="—"
+                        description="Data unavailable"
+                    />
 
                 @endforeach
 
@@ -220,7 +216,7 @@
 
                 <div class="overflow-x-auto">
 
-                    <table class="w-full min-w-[700px]
+                    <table class="aq-workspace-table w-full min-w-[700px]
                                   divide-y divide-slate-200">
 
                         <thead class="bg-slate-50">
@@ -581,21 +577,11 @@
 
                 @foreach ($metrics as $metric)
 
-                    <div class="aq-card p-3 sm:p-4">
-
-                        <p class="text-xs font-medium text-slate-500">
-                            {{ $metric }}
-                        </p>
-
-                        <p class="mt-1 text-xl font-bold text-aquora-900">
-                            —
-                        </p>
-
-                        <p class="mt-1 text-[11px] text-slate-500">
-                            Data unavailable
-                        </p>
-
-                    </div>
+                    <x-stat-card
+                        :label="$metric"
+                        value="—"
+                        description="Data unavailable"
+                    />
 
                 @endforeach
 
@@ -760,15 +746,30 @@
 
                     </div>
 
-                    <span class="text-[11px] text-slate-500">
-                        Newest records first
-                    </span>
+                    <div class="flex flex-wrap items-center gap-3">
+
+                        <span class="text-[11px] text-slate-500">
+                            Newest records first
+                        </span>
+
+                        @if ($isReceiptTab && ! $dataAvailable)
+
+                            <a
+                                href="{{ route('payments.index', ['tab' => 'receipts', 'preview' => 'receipt']) }}"
+                                class="aq-button-secondary !px-3 !py-2 !text-xs"
+                            >
+                                Preview Receipt Design
+                            </a>
+
+                        @endif
+
+                    </div>
 
                 </div>
 
                 <div class="overflow-x-auto">
 
-                    <table class="w-full min-w-[900px]
+                    <table class="aq-workspace-table w-full min-w-[900px]
                                   divide-y divide-slate-200">
 
                         <thead class="bg-slate-50">
@@ -841,5 +842,7 @@
         @endif
 
     </div>
+
+    @endif
 
 </x-app-layout>

@@ -34,7 +34,7 @@
         </style>
     @endpush
 
-    <div class="mx-auto max-w-7xl space-y-4">
+    <div class="w-full max-w-none space-y-4">
 
         {{-- Page heading --}}
         <div>
@@ -102,21 +102,11 @@
                     'Overdue Bills',
                 ] as $metric)
 
-                    <div class="aq-card p-3 sm:p-4">
-
-                        <p class="text-xs font-medium text-slate-500">
-                            {{ $metric }}
-                        </p>
-
-                        <p class="mt-1 text-xl font-bold text-aquora-900">
-                            —
-                        </p>
-
-                        <p class="mt-1 text-[11px] text-slate-500">
-                            Data unavailable
-                        </p>
-
-                    </div>
+                    <x-stat-card
+                        :label="$metric"
+                        value="—"
+                        description="Data unavailable"
+                    />
 
                 @endforeach
 
@@ -251,7 +241,7 @@
 
                 <div class="overflow-x-auto">
 
-                    <table class="w-full min-w-[1000px]
+                    <table class="aq-workspace-table w-full min-w-[1000px]
                                   divide-y divide-slate-200">
 
                         <thead class="bg-slate-50">
@@ -443,21 +433,11 @@
                     'Estimated Billing Total',
                 ] as $metric)
 
-                    <div class="aq-card p-3 sm:p-4">
-
-                        <p class="text-xs font-medium text-slate-500">
-                            {{ $metric }}
-                        </p>
-
-                        <p class="mt-1 text-xl font-bold text-aquora-900">
-                            —
-                        </p>
-
-                        <p class="mt-1 text-[11px] text-slate-500">
-                            Data unavailable
-                        </p>
-
-                    </div>
+                    <x-stat-card
+                        :label="$metric"
+                        value="—"
+                        description="Data unavailable"
+                    />
 
                 @endforeach
 
@@ -481,7 +461,7 @@
 
                 <div class="overflow-x-auto">
 
-                    <table class="w-full min-w-[750px]
+                    <table class="aq-workspace-table w-full min-w-[750px]
                                   divide-y divide-slate-200">
 
                         <thead class="bg-slate-50">
