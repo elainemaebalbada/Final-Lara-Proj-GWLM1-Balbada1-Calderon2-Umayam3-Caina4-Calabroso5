@@ -2,11 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Enums\CorrectionStatus;
 use App\Models\Bill;
+use App\Models\BillingAdjustment;
 use App\Models\Concessionaire;
 use App\Models\ConcessionaireClassification;
+use App\Models\CorrectionRequest;
 use App\Models\Payment;
 use App\Models\PaymentAllocation;
+use App\Models\PaymentReversal;
 use App\Models\Receipt;
 use App\Models\ServiceConnection;
 use App\Models\User;
@@ -116,6 +120,46 @@ class FinancialPersistenceIntegrationTest extends TestCase
         $receipt->update([
             'status' => Receipt::STATUS_VOIDED, 'void_reason' => 'Authorized correction.',
             'voided_by' => $this->admin->id, 'voided_at' => $this->time->addMinute(),
+        ]);
+    }
+
+    private function correction(string $entity, int $id, int $sequence = 1): CorrectionRequest
+    {
+        // Persistence-only fixture: authorized workflow execution is tested separately.
+        $request = CorrectionRequest::create([
+            'number' => sprintf('AQ-COR-202606-%05d', $sequence),
+            'requested_by' => $this->collector->id, 'entity_type' => $entity,
+            'entity_key' => (string) $id, 'correction_type' => 'FINANCIAL_CORRECTION',
+            'reason' => 'Verified correction for test fixture.',
+            'requested_changes' => ['amount' => '25.00'], 'original_values' => ['amount' => '150.00'],
+        ]);
+        $request->forceFill([
+            'status' => CorrectionStatus::APPROVED, 'reviewed_by' => $this->admin->id,
+            'reviewed_at' => $this->time->addMinute(),
+        ])->save();
+
+        return $request;
+    }
+
+    private function adjustment(Bill $bill, CorrectionRequest $request, int $sequence = 1): BillingAdjustment
+    {
+        return $bill->adjustments()->create([
+            'number' => sprintf('TEST-ADJ-%05d', $sequence),
+            'correction_request_id' => $request->id, 'type' => BillingAdjustment::TYPE_CREDIT,
+            'amount' => '25.00', 'reason' => 'Verified overcharge.',
+            'computation_snapshot' => ['original' => '150.00', 'adjusted' => '125.00'],
+            'authorized_by' => $this->admin->id, 'executed_by' => $this->admin->id,
+            'executed_at' => $this->time->addMinutes(2),
+        ]);
+    }
+
+    private function reversal(Payment $payment, CorrectionRequest $request, int $sequence = 1): PaymentReversal
+    {
+        return $payment->reversal()->create([
+            'number' => sprintf('TEST-REV-%05d', $sequence), 'correction_request_id' => $request->id,
+            'amount' => $payment->amount, 'reason' => 'Incorrect payment record.',
+            'authorized_by' => $this->admin->id, 'executed_by' => $this->admin->id,
+            'executed_at' => $this->time->addMinutes(2),
         ]);
     }
 
@@ -253,5 +297,55 @@ class FinancialPersistenceIntegrationTest extends TestCase
         $receipt = $this->receipt($this->payment());
         $this->expectException(LogicException::class);
         $receipt->update(['status' => Receipt::STATUS_VOIDED]);
+    }
+
+    public function test_multiple_adjustments_may_reference_one_correction(): void
+    {
+        $bill = $this->bill();
+        $request = $this->correction('bills', $bill->id);
+        $first = $this->adjustment($bill, $request);
+        $second = $this->adjustment($bill, $request, 2);
+
+        $this->assertSame($request->id, $second->correctionRequest->id);
+        $this->assertSame('25.00', $first->fresh()->amount);
+        $this->assertSame('125.00', $first->fresh()->computation_snapshot['adjusted']);
+        $this->assertSame('150.00', $bill->fresh()->total_amount);
+        $this->assertCount(2, $bill->adjustments);
+    }
+
+    public function test_reversal_preserves_original_amount_and_allocation(): void
+    {
+        $bill = $this->bill();
+        $payment = $this->payment();
+        $allocation = $this->allocation($payment, $bill);
+        $receipt = $this->receipt($payment);
+        $reversal = $this->reversal($payment, $this->correction('payments', $payment->id));
+        $this->voidReceipt($receipt);
+        $payment->update(['status' => Payment::STATUS_REVERSED]);
+
+        $this->assertSame(Payment::STATUS_REVERSED, $payment->fresh()->status);
+        $this->assertSame('150.00', $payment->fresh()->amount);
+        $this->assertSame('150.00', $allocation->fresh()->amount);
+        $this->assertSame($reversal->id, $payment->reversal()->sole()->id);
+        $this->assertNull($payment->validReceipt()->first());
+    }
+
+    public function test_only_one_reversal_per_payment(): void
+    {
+        $payment = $this->payment();
+        $this->reversal($payment, $this->correction('payments', $payment->id));
+        $another = $this->correction('payments', $payment->id, 2);
+        $this->expectException(QueryException::class);
+        DB::transaction(fn () => $this->reversal($payment, $another, 2));
+    }
+
+    public function test_reversal_request_cannot_be_reused(): void
+    {
+        $first = $this->payment();
+        $second = $this->payment(2);
+        $request = $this->correction('payments', $first->id);
+        $this->reversal($first, $request);
+        $this->expectException(QueryException::class);
+        DB::transaction(fn () => $this->reversal($second, $request, 2));
     }
 }
