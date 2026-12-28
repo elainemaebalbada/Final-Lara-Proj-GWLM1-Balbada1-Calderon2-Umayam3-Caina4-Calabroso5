@@ -20,12 +20,13 @@
         <div>
             <h2 class="aq-section-title">Personal Information</h2>
             <p class="mt-1 text-xs text-slate-500">
-                Update your personal and contact details.
+                {{ $user->isAdmin() ? 'Changes require a reason and are recorded in Audit Logs.' : 'Submit corrections for administrator review.' }}
             </p>
         </div>
 
     </div>
 
+    @if ($user->isAdmin())
     <form method="POST"
           action="{{ route('profile.update') }}"
           class="aq-profile-form">
@@ -105,7 +106,7 @@
                     class="mt-1.5 block w-full"
                     :value="old('contact_number', $user->contact_number)"
                     maxlength="20"
-                    placeholder="Optional"
+                    placeholder="09171234567 or +639171234567"
                     autocomplete="tel"
                 />
 
@@ -116,6 +117,24 @@
             </div>
 
         </div>
+
+        <div>
+            <label for="profile_reason" class="aq-label">Reason for change (required)</label>
+            <textarea id="profile_reason" name="reason" rows="2" maxlength="2000" required
+                      class="aq-input mt-2 w-full">{{ is_string(old('reason')) ? old('reason') : '' }}</textarea>
+            <x-input-error :messages="$errors->get('reason')" class="mt-2" />
+        </div>
+    @else
+    <div class="aq-profile-form">
+        <dl class="grid gap-4 sm:grid-cols-2">
+            @foreach (['first_name' => 'First name', 'middle_name' => 'Middle name', 'last_name' => 'Last name', 'contact_number' => 'Contact number'] as $key => $label)
+                <div>
+                    <dt class="text-xs text-slate-500">{{ $label }}</dt>
+                    <dd class="mt-1 break-words text-sm font-medium text-slate-800">{{ $user->{$key} ?? 'Not provided' }}</dd>
+                </div>
+            @endforeach
+        </dl>
+    @endif
 
         <div class="aq-profile-assigned">
 
@@ -185,6 +204,7 @@
 
         </div>
 
+    @if ($user->isAdmin())
         <div class="aq-profile-actions">
 
             @if (session('status') === 'profile-updated')
@@ -202,5 +222,9 @@
         </div>
 
     </form>
+    @else
+        <a class="aq-button-primary w-full justify-center" href="{{ route('staff-corrections.index') }}">Request Correction</a>
+    </div>
+    @endif
 
 </section>

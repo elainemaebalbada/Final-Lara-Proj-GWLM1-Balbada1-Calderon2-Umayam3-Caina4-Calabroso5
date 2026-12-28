@@ -11,6 +11,7 @@ use App\Models\ConnectionStatusHistory;
 use App\Models\MeterReading;
 use App\Models\ServiceConnection;
 use App\Models\User;
+use App\Support\WaterOperationsAccess;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -34,6 +35,10 @@ class MeterReadingService
         User $actor,
         ?string $ipAddress = null
     ): MeterReading {
+        if ($actor->exists) {
+            abort_unless(WaterOperationsAccess::allows($actor, 'record'), 403);
+        }
+
         if (! $actor->exists) {
             throw new InvalidArgumentException(
                 'A persisted employee is required.'
@@ -73,13 +78,13 @@ class MeterReadingService
             ]);
         }
 
-        if ($billingPeriod->gt(now()->startOfMonth())) {
+        if ($billingPeriod->toDateString() > now('Asia/Manila')->startOfMonth()->toDateString()) {
             throw ValidationException::withMessages([
                 'billing_period' => 'Future billing periods are not allowed.',
             ]);
         }
 
-        if ($readingDate->isFuture()) {
+        if ($readingDate->toDateString() > now('Asia/Manila')->toDateString()) {
             throw ValidationException::withMessages([
                 'reading_date' => 'Future reading dates are not allowed.',
             ]);
@@ -332,6 +337,10 @@ class MeterReadingService
         User $actor,
         ?string $ipAddress = null
     ): MeterReading {
+        if ($actor->exists) {
+            abort_unless(WaterOperationsAccess::allows($actor, 'record'), 403);
+        }
+
         if ($type === ReadingType::RECONNECTION) {
             throw new InvalidArgumentException(
                 'Use reconnect() to record a reconnection baseline.'
@@ -363,7 +372,7 @@ class MeterReadingService
             ]);
         }
 
-        if ($readingDate->isFuture()) {
+        if ($readingDate->toDateString() > now('Asia/Manila')->toDateString()) {
             throw ValidationException::withMessages([
                 'reading_date' => 'Future reading dates are not allowed.',
             ]);
@@ -486,7 +495,7 @@ class MeterReadingService
         string $reason,
         ?string $ipAddress = null
     ): MeterReading {
-        abort_unless($actor->isAdmin(), 403);
+        abort_unless(WaterOperationsAccess::allows($actor, 'administer'), 403);
 
         $reason = trim($reason);
 
@@ -514,7 +523,7 @@ class MeterReadingService
             ]);
         }
 
-        if ($readingDate->isFuture()) {
+        if ($readingDate->toDateString() > now('Asia/Manila')->toDateString()) {
             throw ValidationException::withMessages([
                 'reading_date' => 'Future reading dates are not allowed.',
             ]);
@@ -696,7 +705,7 @@ class MeterReadingService
         string $reason,
         ?string $ipAddress = null
     ): MeterReading {
-        abort_unless($actor->isAdmin(), 403);
+        abort_unless(WaterOperationsAccess::allows($actor, 'administer'), 403);
 
         $reason = trim($reason);
 
@@ -861,6 +870,8 @@ class MeterReadingService
         User $actor,
         ?string $ipAddress = null
     ): MeterReading {
+        abort_unless(WaterOperationsAccess::allows($actor, 'record'), 403);
+
         return DB::transaction(function () use (
             $meterReading,
             $actor,
@@ -927,7 +938,7 @@ class MeterReadingService
         string $reason,
         ?string $ipAddress = null
     ): MeterReading {
-        abort_unless($actor->isAdmin(), 403);
+        abort_unless(WaterOperationsAccess::allows($actor, 'administer'), 403);
 
         $reason = trim($reason);
 

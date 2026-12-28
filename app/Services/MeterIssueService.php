@@ -6,6 +6,7 @@ use App\Enums\MeterIssueStatus;
 use App\Models\Concessionaire;
 use App\Models\MeterIssue;
 use App\Models\User;
+use App\Support\WaterOperationsAccess;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -35,6 +36,10 @@ class MeterIssueService
         array $data,
         User $actor
     ): MeterIssue {
+        if ($actor->exists) {
+            abort_unless(WaterOperationsAccess::allows($actor, 'record'), 403);
+        }
+
 
         $validator = Validator::make($data, [
             'meter_number' => [
@@ -60,7 +65,7 @@ class MeterIssueService
             'reported_at' => [
                 'required',
                 'date_format:Y-m-d',
-                'before_or_equal:today',
+                'before_or_equal:'.now('Asia/Manila')->toDateString(),
             ],
         ], [
             'meter_number.exists' =>
@@ -151,6 +156,10 @@ class MeterIssueService
         User $actor,
         ?string $resolution = null
     ): MeterIssue {
+        if ($actor->exists) {
+            abort_unless(WaterOperationsAccess::allows($actor, 'administer'), 403);
+        }
+
 
         if (! $actor->exists) {
             throw ValidationException::withMessages([

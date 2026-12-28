@@ -1,28 +1,22 @@
 <?php
 
-use App\Http\Controllers\ConcessionaireController;
+use App\Http\Controllers\ActivityLogController;
+use App\Http\Controllers\CorrectionRequestController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\StaffCorrectionController;
+use App\Http\Controllers\SystemSettingController;
+use App\Http\Controllers\ConcessionaireController;
 use App\Http\Controllers\ServiceConnectionController;
 use App\Http\Controllers\MeterReadingController;
 use App\Http\Controllers\MeterIssueController;
 use App\Http\Controllers\MeterReplacementController;
-
 use Illuminate\Support\Facades\Route;
-
-
-// ==========================================
-// WELCOME PAGE
-// ==========================================
 
 Route::get('/', function () {
     return view('welcome');
 });
-
-
-// ==========================================
-// AUTHENTICATED EMPLOYEE ROUTES
-// ==========================================
 
 Route::middleware([
     'auth',
@@ -30,20 +24,10 @@ Route::middleware([
     'password.changed',
 ])->group(function () {
 
-
-    // ==========================================
-    // DASHBOARD
-    // ==========================================
-
     Route::get('/dashboard', [
         DashboardController::class,
         'index',
     ])->middleware('verified')->name('dashboard');
-
-
-    // ==========================================
-    // EMPLOYEE PROFILE
-    // ==========================================
 
     Route::get('/profile', [
         ProfileController::class,
@@ -53,13 +37,78 @@ Route::middleware([
     Route::patch('/profile', [
         ProfileController::class,
         'update',
-    ])->name('profile.update');
+    ])->middleware('role:ADMIN')->name('profile.update');
 
+    Route::middleware('role:STAFF')
+        ->prefix('correction-requests/mine')
+        ->name('staff-corrections.')
+        ->controller(StaffCorrectionController::class)
+        ->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+        });
 
-    // ==========================================
-    // CONCESSIONAIRE MANAGEMENT
-    // ==========================================
+    Route::middleware('role:ADMIN')
+        ->prefix('system-settings')
+        ->name('system-settings.')
+        ->controller(SystemSettingController::class)
+        ->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::patch('/payment-allowance', 'update')->name('update');
+        });
 
+    Route::middleware('role:ADMIN')
+        ->prefix('users')
+        ->name('users.')
+        ->controller(EmployeeController::class)
+        ->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/create', 'create')->name('create');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{employee}/edit', 'edit')->name('edit');
+            Route::patch('/{employee}', 'update')->name('update');
+            Route::patch('/{employee}/role', 'updateRole')->name('role.update');
+            Route::patch('/{employee}/activate', 'activate')->name('activate');
+            Route::patch('/{employee}/deactivate', 'deactivate')->name('deactivate');
+            Route::post('/{employee}/reset-password', 'resetPassword')->name('reset-password');
+        });
+
+    Route::middleware('role:ADMIN')
+        ->prefix('activity-logs')
+        ->name('activity-logs.')
+        ->controller(ActivityLogController::class)
+        ->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/{activityLog}', 'show')
+                ->whereNumber('activityLog')
+                ->name('show');
+        });
+
+    Route::middleware('role:ADMIN')
+        ->prefix('correction-requests')
+        ->name('correction-requests.')
+        ->controller(CorrectionRequestController::class)
+        ->group(function () {
+            Route::get('/', 'index')->name('index');
+
+            Route::get('/{correctionRequest}', 'show')
+                ->whereNumber('correctionRequest')
+                ->name('show');
+
+            Route::patch('/{correctionRequest}/approve', 'approve')
+                ->whereNumber('correctionRequest')
+                ->name('approve');
+
+            Route::patch('/{correctionRequest}/reject', 'reject')
+                ->whereNumber('correctionRequest')
+                ->name('reject');
+
+            Route::patch('/{correctionRequest}/execute', 'execute')
+                ->whereNumber('correctionRequest')
+                ->name('execute');
+        });
+
+    // Member 2 - Water service modules
     Route::get('/concessionaires', [
         ConcessionaireController::class,
         'index',
@@ -83,27 +132,27 @@ Route::middleware([
     Route::get('/meter-readings', [
         MeterReadingController::class,
         'index',
-    ])->name('meter-readings.index');
+    ])->middleware(\App\Http\Middleware\EnsureWaterOperationsAccess::class.':read')->name('meter-readings.index');
 
     Route::get('/meter-readings/create', [
         MeterReadingController::class,
         'create',
-    ])->name('meter-readings.create');
+    ])->middleware(\App\Http\Middleware\EnsureWaterOperationsAccess::class.':record')->name('meter-readings.create');
 
     Route::post('/meter-readings', [
         MeterReadingController::class,
         'store',
-    ])->name('meter-readings.store');
+    ])->middleware(\App\Http\Middleware\EnsureWaterOperationsAccess::class.':record')->name('meter-readings.store');
 
     Route::get('/meter-readings/{meterReading}', [
         MeterReadingController::class,
         'show',
-    ])->name('meter-readings.show');
+    ])->middleware(\App\Http\Middleware\EnsureWaterOperationsAccess::class.':read')->name('meter-readings.show');
 
     Route::patch('/meter-readings/{meterReading}/submit', [
         MeterReadingController::class,
         'submit',
-    ])->name('meter-readings.submit');
+    ])->middleware(\App\Http\Middleware\EnsureWaterOperationsAccess::class.':record')->name('meter-readings.submit');
 
 
     // ==========================================
@@ -113,22 +162,22 @@ Route::middleware([
     Route::get('/meter-issues', [
         MeterIssueController::class,
         'index',
-    ])->name('meter-issues.index');
+    ])->middleware(\App\Http\Middleware\EnsureWaterOperationsAccess::class.':read')->name('meter-issues.index');
 
     Route::get('/meter-issues/create', [
         MeterIssueController::class,
         'create',
-    ])->name('meter-issues.create');
+    ])->middleware(\App\Http\Middleware\EnsureWaterOperationsAccess::class.':record')->name('meter-issues.create');
 
     Route::post('/meter-issues', [
         MeterIssueController::class,
         'store',
-    ])->name('meter-issues.store');
+    ])->middleware(\App\Http\Middleware\EnsureWaterOperationsAccess::class.':record')->name('meter-issues.store');
 
     Route::get('/meter-issues/{meterIssue}', [
         MeterIssueController::class,
         'show',
-    ])->name('meter-issues.show');
+    ])->middleware(\App\Http\Middleware\EnsureWaterOperationsAccess::class.':read')->name('meter-issues.show');
 
     // Administrator-only issue status management.
     Route::patch('/meter-issues/{meterIssue}/status', [
@@ -146,7 +195,7 @@ Route::middleware([
     Route::get('/meter-replacements', [
         MeterReplacementController::class,
         'index',
-    ])->name('meter-replacements.index');
+    ])->middleware(\App\Http\Middleware\EnsureWaterOperationsAccess::class.':read')->name('meter-replacements.index');
 
     // Register replacement form.
     Route::get('/meter-replacements/create', [
@@ -167,7 +216,7 @@ Route::middleware([
         MeterReplacementController::class,
         'show',
     ])->whereNumber('meterReplacement')
-      ->name('meter-replacements.show');
+      ->middleware(\App\Http\Middleware\EnsureWaterOperationsAccess::class.':read')->name('meter-replacements.show');
 
 
     // ==========================================
@@ -266,13 +315,7 @@ Route::middleware([
     Route::patch(
         '/service-connections/{serviceConnection}/status',
         [ServiceConnectionController::class, 'changeStatus']
-    )->name('service-connections.status');
-
+    )->middleware('role:ADMIN')->name('service-connections.status');
 });
-
-
-// ==========================================
-// AUTHENTICATION ROUTES
-// ==========================================
 
 require __DIR__.'/auth.php';

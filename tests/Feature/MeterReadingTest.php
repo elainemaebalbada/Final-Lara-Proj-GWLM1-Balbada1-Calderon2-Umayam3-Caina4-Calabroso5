@@ -41,7 +41,7 @@ class MeterReadingTest extends TestCase
 
     private function createStaff(): User
     {
-        return User::factory()->create();
+        return User::factory()->meterReader()->create();
     }
 
     /**
@@ -215,7 +215,7 @@ class MeterReadingTest extends TestCase
             ReadingType::INITIAL,
             [
                 'meter_number' => $meter->meter_number,
-                'reading_date' => now()->addDay()->toDateString(),
+                'reading_date' => now('Asia/Manila')->addDay()->toDateString(),
             ],
             $admin
         );
@@ -385,6 +385,53 @@ class MeterReadingTest extends TestCase
         );
     }
 
+    public function test_existing_reading_respects_role_permissions(): void
+    {
+        [$admin, $connection, $meter] =
+            $this->createDependencies();
+
+        $reader = $this->createStaff();
+
+        $reading = $this->readingService->createDraft(
+            $this->validReadingData($meter),
+            $reader
+        );
+
+        $details = route('meter-readings.show', $reading);
+        $submit = route('meter-readings.submit', $reading);
+
+        $this->actingAs(User::factory()->collector()->create());
+
+        $this->get($details)->assertForbidden();
+        $this->patch($submit)->assertForbidden();
+
+        $this->actingAs(User::factory()->treasurer()->create());
+
+        $this->get($details)
+            ->assertOk()
+            ->assertDontSee($submit, false);
+
+        $this->patch($submit)->assertForbidden();
+
+        $this->assertSame(
+            'DRAFT',
+            $reading->fresh()->status->value
+        );
+
+        $this->actingAs($reader);
+
+        $this->get($details)
+            ->assertOk()
+            ->assertSee($submit, false);
+
+        $this->patch($submit)->assertRedirect($details);
+
+        $this->assertSame(
+            'SUBMITTED',
+            $reading->fresh()->status->value
+        );
+    }
+
     public function test_future_reading_date_is_rejected(): void
     {
         [$admin, $connection, $meter] =
@@ -394,9 +441,65 @@ class MeterReadingTest extends TestCase
 
         $this->readingService->createDraft(
             $this->validReadingData($meter, [
-                'reading_date' => now()->addDay()->toDateString(),
+                'reading_date' => now('Asia/Manila')->addDay()->toDateString(),
             ]),
             $this->createStaff()
+        );
+    }
+
+    public function test_billing_period_follows_manila_new_month(): void
+    {
+        $this->travelTo(
+            \Illuminate\Support\Carbon::parse(
+                '2026-12-31 15:59:59',
+                'UTC'
+            )
+        );
+
+        [$admin, $connection, $meter] =
+            $this->createDependencies();
+
+        $data = $this->validReadingData($meter, [
+            'billing_period' => '2027-01-01',
+            'reading_date' => '2027-01-01',
+        ]);
+
+        try {
+            $this->readingService->createDraft(
+                $data,
+                $admin
+            );
+
+            $this->fail(
+                'A future Manila billing period must be rejected.'
+            );
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey(
+                'billing_period',
+                $exception->errors()
+            );
+        }
+
+        $this->travelTo(
+            \Illuminate\Support\Carbon::parse(
+                '2026-12-31 16:00:00',
+                'UTC'
+            )
+        );
+
+        $reading = $this->readingService->createDraft(
+            $data,
+            $admin
+        );
+
+        $this->assertSame(
+            '2027-01-01',
+            $reading->billing_period->toDateString()
+        );
+
+        $this->assertSame(
+            '2027-01-01',
+            $reading->reading_date->toDateString()
         );
     }
 
@@ -409,10 +512,7 @@ class MeterReadingTest extends TestCase
 
         $this->readingService->createDraft(
             $this->validReadingData($meter, [
-                'billing_period' => now()
-                    ->addMonth()
-                    ->startOfMonth()
-                    ->toDateString(),
+                'billing_period' => now('Asia/Manila')->startOfMonth()->addMonth()->toDateString(),
             ]),
             $this->createStaff()
         );

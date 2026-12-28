@@ -110,8 +110,8 @@
 
                         <input type="date"
                                name="replacement_date"
-                               value="{{ old('replacement_date', now()->toDateString()) }}"
-                               max="{{ now()->toDateString() }}"
+                               value="{{ old('replacement_date', now('Asia/Manila')->toDateString()) }}"
+                               max="{{ now('Asia/Manila')->toDateString() }}"
                                required
                                class="w-full rounded-lg border-gray-300">
 

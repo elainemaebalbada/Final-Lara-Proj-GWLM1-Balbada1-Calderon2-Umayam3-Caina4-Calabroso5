@@ -5,10 +5,12 @@
                 Meter Readings
             </h2>
 
-            <a href="{{ route('meter-readings.create') }}"
+            @if(auth()->user()->isAdmin() || auth()->user()->isMeterReader())
+                <a href="{{ route('meter-readings.create') }}"
                class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
                 Record Reading
             </a>
+            @endif
         </div>
     </x-slot>
 

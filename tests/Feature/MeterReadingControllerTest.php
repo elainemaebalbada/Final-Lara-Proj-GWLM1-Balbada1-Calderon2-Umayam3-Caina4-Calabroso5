@@ -97,7 +97,7 @@ class MeterReadingControllerTest extends TestCase
 
     private function createStaff(): User
     {
-        return User::factory()->create();
+        return User::factory()->meterReader()->create();
     }
 
     private function createDependencies(): array

@@ -494,6 +494,45 @@ class MeterReplacementTest extends TestCase
     // DATE VALIDATION
     // ==========================================
 
+    public function test_existing_replacement_respects_role_permissions(): void
+    {
+        [
+            $admin,
+            ,
+            ,
+            $oldMeter,
+            $newMeter,
+        ] = $this->createDependencies();
+
+        $replacement = app(
+            \App\Services\MeterReplacementService::class
+        )->replace(
+            $this->validReplacementData($oldMeter, $newMeter),
+            $admin
+        );
+
+        $details = route(
+            'meter-replacements.show',
+            $replacement
+        );
+
+        $this->actingAs(User::factory()->collector()->create());
+
+        $this->get($details)->assertForbidden();
+
+        $this->actingAs(User::factory()->treasurer()->create());
+
+        $this->get($details)->assertOk();
+
+        $this->actingAs(User::factory()->meterReader()->create());
+
+        $this->get($details)->assertOk();
+
+        $this->actingAs($admin);
+
+        $this->get($details)->assertOk();
+    }
+
     public function test_future_replacement_date_is_rejected(): void
     {
         [
@@ -508,9 +547,7 @@ class MeterReplacementTest extends TestCase
             $oldMeter,
             $newMeter,
             [
-                'replacement_date' => now()
-                    ->addDay()
-                    ->toDateString(),
+                'replacement_date' => now('Asia/Manila')->addDay()->toDateString(),
             ]
         );
 

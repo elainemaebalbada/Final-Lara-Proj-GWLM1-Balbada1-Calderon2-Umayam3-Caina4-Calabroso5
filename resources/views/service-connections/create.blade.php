@@ -168,8 +168,8 @@
                             type="date"
                             id="connection_date"
                             name="connection_date"
-                            value="{{ old('connection_date', now()->toDateString()) }}"
-                            max="{{ now()->toDateString() }}"
+                            value="{{ old('connection_date', now('Asia/Manila')->toDateString()) }}"
+                            max="{{ now('Asia/Manila')->toDateString() }}"
                             required
                             class="aq-input mt-1"
                         >

@@ -103,8 +103,8 @@
 
                         <input type="date"
                                name="reported_at"
-                               value="{{ old('reported_at', now()->toDateString()) }}"
-                               max="{{ now()->toDateString() }}"
+                               value="{{ old('reported_at', now('Asia/Manila')->toDateString()) }}"
+                               max="{{ now('Asia/Manila')->toDateString() }}"
                                required
                                class="w-full rounded-lg border-gray-300">
 

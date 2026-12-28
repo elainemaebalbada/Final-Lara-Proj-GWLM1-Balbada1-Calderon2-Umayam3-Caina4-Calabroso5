@@ -40,7 +40,7 @@ class MeterIssueTest extends TestCase
 
     private function createStaff(): User
     {
-        return User::factory()->create();
+        return User::factory()->meterReader()->create();
     }
 
     private function createMeter(
@@ -276,6 +276,134 @@ class MeterIssueTest extends TestCase
         );
     }
 
+    public function test_reported_date_follows_manila_midnight(): void
+    {
+        $this->travelTo(
+            \Illuminate\Support\Carbon::parse(
+                '2026-12-31 15:59:59',
+                'UTC'
+            )
+        );
+
+        $admin = $this->createAdmin();
+        $meter = $this->createMeter($admin);
+
+        $data = $this->validIssueData($meter, [
+            'reported_at' => '2027-01-01',
+        ]);
+
+        try {
+            $this->issueService->report($data, $admin);
+
+            $this->fail(
+                'Tomorrow in Manila must be rejected.'
+            );
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey(
+                'reported_at',
+                $exception->errors()
+            );
+        }
+
+        $this->travelTo(
+            \Illuminate\Support\Carbon::parse(
+                '2026-12-31 16:00:00',
+                'UTC'
+            )
+        );
+
+        $issue = $this->issueService->report(
+            $data,
+            $admin
+        );
+
+        $this->assertSame(
+            '2027-01-01',
+            $issue->reported_at->toDateString()
+        );
+    }
+
+    public function test_existing_issue_respects_role_permissions(): void
+    {
+        $admin = $this->createAdmin();
+        $meter = $this->createMeter($admin);
+        $reader = $this->createStaff();
+
+        $issue = $this->issueService->report(
+            $this->validIssueData($meter),
+            $reader
+        );
+
+        $details = route('meter-issues.show', $issue);
+        $status = route('meter-issues.status', $issue);
+
+        $this->actingAs(User::factory()->collector()->create());
+
+        $this->get($details)->assertForbidden();
+        $this->patch($status)->assertForbidden();
+
+        $this->actingAs(User::factory()->treasurer()->create());
+
+        $this->get($details)
+            ->assertOk()
+            ->assertDontSee($status, false);
+
+        $this->patch($status)->assertForbidden();
+
+        $this->actingAs($reader);
+
+        $this->get($details)->assertOk();
+        $this->patch($status)->assertForbidden();
+
+        $this->assertSame(
+            'REPORTED',
+            $issue->fresh()->status->value
+        );
+
+        $this->actingAs($admin);
+
+        $this->get($details)
+            ->assertOk()
+            ->assertSee($status, false);
+    }
+
+    public function test_repair_migration_preserves_existing_meter_issues(): void
+    {
+        $this->assertSame(
+            'sqlite',
+            \Illuminate\Support\Facades\DB::connection()->getDriverName()
+        );
+
+        $this->assertSame(
+            ':memory:',
+            \Illuminate\Support\Facades\DB::connection()->getDatabaseName()
+        );
+
+        $admin = $this->createAdmin();
+        $meter = $this->createMeter($admin);
+
+        $issue = $this->issueService->report(
+            $this->validIssueData($meter),
+            $admin
+        );
+
+        $migration = require database_path(
+            'migrations/2026_12_28_011222_ensure_meter_issues_table_exists.php'
+        );
+
+        $migration->up();
+        $migration->down();
+
+        $this->assertTrue(
+            \Illuminate\Support\Facades\Schema::hasTable('meter_issues')
+        );
+
+        $this->assertDatabaseHas('meter_issues', [
+            'id' => $issue->id,
+            'meter_number' => $meter->meter_number,
+        ]);
+    }
+
     public function test_future_reported_date_is_rejected(): void
     {
         $admin = $this->createAdmin();
@@ -285,7 +413,7 @@ class MeterIssueTest extends TestCase
 
         $this->issueService->report(
             $this->validIssueData($meter, [
-                'reported_at' => now()->addDay()->toDateString(),
+                'reported_at' => now('Asia/Manila')->addDay()->toDateString(),
             ]),
             $admin
         );

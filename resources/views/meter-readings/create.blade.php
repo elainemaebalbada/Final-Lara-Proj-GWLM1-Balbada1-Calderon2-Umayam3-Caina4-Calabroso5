@@ -74,7 +74,7 @@
 
                             @foreach($types as $type)
 
-                                @if(in_array($type->value, ['INITIAL', 'REGULAR', 'RECONNECTION'], true))
+                                @if(in_array($type->value, ['INITIAL', 'REGULAR', 'RECONNECTION'], true) && ($type->value !== 'RECONNECTION' || auth()->user()->isAdmin()))
 
                                     <option value="{{ $type->value }}"
                                         @selected(old('reading_type') === $type->value)>
@@ -101,8 +101,8 @@
 
                         <input type="date"
                                name="reading_date"
-                               value="{{ old('reading_date', now()->toDateString()) }}"
-                               max="{{ now()->toDateString() }}"
+                               value="{{ old('reading_date', now('Asia/Manila')->toDateString()) }}"
+                               max="{{ now('Asia/Manila')->toDateString() }}"
                                required
                                class="w-full rounded-lg border-gray-300">
 

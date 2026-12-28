@@ -30,7 +30,7 @@ class MeterIssueControllerTest extends TestCase
 
     private function createStaff(): User
     {
-        return User::factory()->create();
+        return User::factory()->meterReader()->create();
     }
 
     private function createMeter(
@@ -543,7 +543,7 @@ class MeterIssueControllerTest extends TestCase
             ->post(
                 route('meter-issues.store'),
                 $this->validIssueData($meter, [
-                    'reported_at' => now()->addDay()->toDateString(),
+                    'reported_at' => now('Asia/Manila')->addDay()->toDateString(),
                 ])
             );
 

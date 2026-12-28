@@ -8,6 +8,7 @@ use App\Models\Concessionaire;
 use App\Models\MeterReading;
 use App\Models\MeterReplacement;
 use App\Models\User;
+use App\Support\WaterOperationsAccess;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -27,6 +28,10 @@ class MeterReplacementService
         User $actor,
         ?string $ipAddress = null
     ): MeterReplacement {
+        if ($actor->exists) {
+            abort_unless(WaterOperationsAccess::allows($actor, 'administer'), 403);
+        }
+
         if (! $actor->exists) {
             throw new InvalidArgumentException(
                 'A persisted employee is required.'
@@ -60,7 +65,7 @@ class MeterReplacementService
             $data['replacement_date'] ?? null
         );
 
-        if ($replacementDate->isFuture()) {
+        if ($replacementDate->toDateString() > now('Asia/Manila')->toDateString()) {
             throw ValidationException::withMessages([
                 'replacement_date' => 'Future replacement dates are not allowed.',
             ]);

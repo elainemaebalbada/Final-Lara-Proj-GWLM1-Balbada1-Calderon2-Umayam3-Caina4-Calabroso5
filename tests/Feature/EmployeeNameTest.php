@@ -12,7 +12,7 @@ class EmployeeNameTest extends TestCase
 
     public function test_employee_can_save_maximum_length_name(): void
     {
-        $employee = User::factory()->collector()->create();
+        $employee = User::factory()->admin()->create();
 
         $firstName = str_repeat('A', 100);
         $middleName = str_repeat('B', 100);
@@ -26,6 +26,7 @@ class EmployeeNameTest extends TestCase
 
         $this->actingAs($employee)
             ->patch(route('profile.update'), [
+                'reason' => 'Check name length',
                 'first_name' => $firstName,
                 'middle_name' => $middleName,
                 'last_name' => $lastName,
@@ -43,10 +44,11 @@ class EmployeeNameTest extends TestCase
 
     public function test_employee_name_cannot_exceed_field_limit(): void
     {
-        $employee = User::factory()->collector()->create();
+        $employee = User::factory()->admin()->create();
 
         $this->actingAs($employee)
             ->patch(route('profile.update'), [
+                'reason' => 'Check name length',
                 'first_name' => str_repeat('A', 101),
                 'middle_name' => str_repeat('B', 101),
                 'last_name' => str_repeat('C', 101),

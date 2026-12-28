@@ -174,7 +174,7 @@
                         Reading Actions
                     </h3>
 
-                    @if($reading->status->value === 'DRAFT'
+                    @if((auth()->user()->isAdmin() || auth()->user()->isMeterReader()) && $reading->status->value === 'DRAFT'
                         && $reading->reading_type->value === 'REGULAR')
 
                         <form method="POST"

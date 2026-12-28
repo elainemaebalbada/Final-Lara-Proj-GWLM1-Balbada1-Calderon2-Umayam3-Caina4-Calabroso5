@@ -144,7 +144,7 @@
                             id="connection_date"
                             name="connection_date"
                             value="{{ old('connection_date', $serviceConnection->connection_date?->format('Y-m-d')) }}"
-                            max="{{ now()->toDateString() }}"
+                            max="{{ now('Asia/Manila')->toDateString() }}"
                             required
                             class="aq-input mt-1"
                         >

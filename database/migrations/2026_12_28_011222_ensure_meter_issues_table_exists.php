@@ -54,6 +54,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('meter_issues');
+        // Forward-only repair. Preserve existing meter issue records.
+        // The canonical creation migration owns the table.
     }
 };

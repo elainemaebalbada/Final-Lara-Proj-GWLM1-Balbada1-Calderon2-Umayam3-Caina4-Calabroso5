@@ -116,7 +116,7 @@ class MeterReplacementController extends Controller
             'replacement_date' => [
                 'required',
                 'date_format:Y-m-d',
-                'before_or_equal:today',
+                'before_or_equal:'.now('Asia/Manila')->toDateString(),
             ],
 
             'old_final_reading' => [

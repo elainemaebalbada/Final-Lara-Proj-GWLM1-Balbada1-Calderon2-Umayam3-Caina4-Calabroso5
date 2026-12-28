@@ -307,7 +307,7 @@ class ConcessionaireController extends Controller
             'installation_date' => [
                 'required',
                 'date',
-                'before_or_equal:today',
+                'before_or_equal:'.now('Asia/Manila')->toDateString(),
             ],
 
             'initial_reading' => [

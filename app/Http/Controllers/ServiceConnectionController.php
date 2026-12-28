@@ -151,7 +151,7 @@ class ServiceConnectionController extends Controller
             'connection_date' => [
                 'required',
                 'date',
-                'before_or_equal:today',
+                'before_or_equal:'.now('Asia/Manila')->toDateString(),
             ],
         ]);
 
@@ -264,7 +264,7 @@ class ServiceConnectionController extends Controller
             'connection_date' => [
                 'required',
                 'date',
-                'before_or_equal:today',
+                'before_or_equal:'.now('Asia/Manila')->toDateString(),
             ],
         ]);
 

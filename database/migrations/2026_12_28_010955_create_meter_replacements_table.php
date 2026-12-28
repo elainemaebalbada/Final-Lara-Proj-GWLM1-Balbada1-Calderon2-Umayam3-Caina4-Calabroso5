@@ -8,10 +8,11 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // The table may already exist from the earlier
-        // incorrectly named migration.
+        // Refuse to silently adopt a pre-existing replacement table.
         if (Schema::hasTable('meter_replacements')) {
-            return;
+            throw new \RuntimeException(
+                'The meter_replacements table already exists. Reconcile the migration history before continuing.'
+            );
         }
 
         Schema::create('meter_replacements', function (Blueprint $table) {

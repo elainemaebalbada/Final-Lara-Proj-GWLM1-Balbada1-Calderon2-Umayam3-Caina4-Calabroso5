@@ -5,10 +5,12 @@
                 Meter Issues
             </h2>
 
-            <a href="{{ route('meter-issues.create') }}"
+            @if(auth()->user()->isAdmin() || auth()->user()->isMeterReader())
+                <a href="{{ route('meter-issues.create') }}"
                class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
                 + Report Issue
             </a>
+            @endif
         </div>
     </x-slot>
 

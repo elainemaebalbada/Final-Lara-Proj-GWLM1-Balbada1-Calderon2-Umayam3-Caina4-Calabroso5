@@ -291,6 +291,37 @@ class ServiceConnectionTest extends TestCase
         ]);
     }
 
+    public function test_registration_accepts_current_manila_date(): void
+    {
+        $this->travelTo(
+            \Illuminate\Support\Carbon::parse(
+                '2026-12-31 16:00:00',
+                'UTC'
+            )
+        );
+
+        $admin = $this->createAdmin();
+
+        $this->actingAs($admin)
+            ->post(
+                route('service-connections.store'),
+                $this->validRegistrationData([
+                    'connection_date' => '2027-01-01',
+                ])
+            )
+            ->assertSessionHasNoErrors();
+
+        $connection = ServiceConnection::where(
+            'connection_number',
+            'SC-TEST-0002'
+        )->firstOrFail();
+
+        $this->assertSame(
+            '2027-01-01',
+            $connection->connection_date->toDateString()
+        );
+    }
+
     public function test_registration_rejects_future_connection_date(): void
     {
         $admin = $this->createAdmin();
@@ -298,7 +329,7 @@ class ServiceConnectionTest extends TestCase
         $response = $this->actingAs($admin)->post(
             route('service-connections.store'),
             $this->validRegistrationData([
-                'connection_date' => now()->addDay()->toDateString(),
+                'connection_date' => now('Asia/Manila')->addDay()->toDateString(),
             ])
         );
 
