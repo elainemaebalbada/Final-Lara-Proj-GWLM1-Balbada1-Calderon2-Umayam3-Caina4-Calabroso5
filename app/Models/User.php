@@ -2,11 +2,12 @@
 
 namespace App\Models;
 
-use App\Enums\UserRole;
 use App\Enums\StaffDesignation;
+use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -98,5 +99,32 @@ class User extends Authenticatable
         }
 
         return $this->designation?->label() ?? 'Staff';
+    }
+
+    public function registeredServiceConnections(): HasMany
+    {
+        return $this->hasMany(ServiceConnection::class, 'registered_by');
+    }
+
+    /**
+     * Meter readings recorded by this employee.
+     */
+    public function recordedMeterReadings(): HasMany
+    {
+        return $this->hasMany(
+            MeterReading::class,
+            'recorded_by'
+        );
+    }
+
+    /**
+     * Meter readings verified by this employee.
+     */
+    public function verifiedMeterReadings(): HasMany
+    {
+        return $this->hasMany(
+            MeterReading::class,
+            'verified_by'
+        );
     }
 }
