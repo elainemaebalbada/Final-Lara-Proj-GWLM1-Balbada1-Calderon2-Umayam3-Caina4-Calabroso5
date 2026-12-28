@@ -218,6 +218,14 @@ class ConcessionaireController extends Controller
             $actor,
             $request
         ) {
+            // Serialize profile snapshots with bill issuance on this connection.
+            ServiceConnection::query()
+                ->lockForUpdate()
+                ->findOrFail($concessionaire->service_connection_id);
+            $concessionaire = Concessionaire::query()
+                ->lockForUpdate()
+                ->findOrFail($concessionaire->meter_number);
+
             // Preserve the original values for audit logging.
             $oldValues = $concessionaire->only([
                 'first_name',
@@ -330,6 +338,24 @@ class ConcessionaireController extends Controller
                 ->whereKey($validated['service_connection_id'])
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            // Recheck registration eligibility under the connection lock.
+            if ($connection->status !== ConnectionStatus::ACTIVE) {
+                throw ValidationException::withMessages([
+                    'service_connection_id' => 'The service connection must be active.',
+                ]);
+            }
+
+            $classification = ConcessionaireClassification::query()
+                ->whereKey($validated['classification_id'])
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (! $classification->isActive()) {
+                throw ValidationException::withMessages([
+                    'classification_id' => 'The classification must be active for a new assignment.',
+                ]);
+            }
 
             $hasCurrentMeter = Concessionaire::query()
                 ->where(
