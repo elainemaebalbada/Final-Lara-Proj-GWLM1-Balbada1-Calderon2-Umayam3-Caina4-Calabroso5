@@ -7,6 +7,7 @@ use App\Models\Concessionaire;
 use App\Models\ConcessionaireClassification;
 use App\Models\Payment;
 use App\Models\PaymentAllocation;
+use App\Models\Receipt;
 use App\Models\ServiceConnection;
 use App\Models\User;
 use App\Models\WaterRate;
@@ -100,6 +101,49 @@ class FinancialPersistenceIntegrationTest extends TestCase
         ]);
     }
 
+    private function receipt(Payment $payment, int $sequence = 1, array $overrides = []): Receipt
+    {
+        return $payment->receipts()->create([
+            'number' => sprintf('AQ-RCT-202606-%05d', $sequence),
+            'issued_by' => $this->collector->id, 'issued_at' => $this->time,
+            'snapshot' => ['payment_number' => $payment->number, 'amount' => $payment->amount],
+            ...$overrides,
+        ]);
+    }
+
+    private function voidReceipt(Receipt $receipt): void
+    {
+        $receipt->update([
+            'status' => Receipt::STATUS_VOIDED, 'void_reason' => 'Authorized correction.',
+            'voided_by' => $this->admin->id, 'voided_at' => $this->time->addMinute(),
+        ]);
+    }
+
+    public function test_payment_allocations_and_receipt_snapshot_round_trip(): void
+    {
+        $bill = $this->bill();
+        $payment = $this->payment();
+        $allocation = $this->allocation($payment, $bill);
+        $receipt = $this->receipt($payment);
+
+        $payment = $payment->fresh(['allocations', 'validReceipt', 'receiver', 'concessionaire']);
+        $this->assertSame('00012345', $payment->concessionaire->meter_number);
+        $this->assertSame('150.00', $payment->amount);
+        $this->assertSame('200.00', $payment->cash_tender);
+        $this->assertSame('50.00', $payment->cash_change);
+        $this->assertSame(Payment::STATUS_RECORDED, $payment->status);
+        $this->assertSame(1, $payment->ownership_version);
+        $this->assertSame($this->collector->id, $payment->receiver->id);
+        $this->assertSame($this->time->timestamp, $payment->received_at->timestamp);
+        $this->assertSame($allocation->id, $bill->paymentAllocations()->sole()->id);
+        $this->assertSame('150.00', $payment->allocations->sole()->amount);
+        $this->assertSame($receipt->number, $payment->validReceipt->number);
+
+        $payment->concessionaire->update(['first_name' => 'Changed']);
+        $this->assertSame('Sample Customer', $payment->fresh()->payer_snapshot['full_name']);
+        $this->assertSame(['payment_number' => $payment->number, 'amount' => '150.00'], $receipt->fresh()->snapshot);
+    }
+
     public function test_payment_numbers_are_unique(): void
     {
         $this->payment();
@@ -153,6 +197,37 @@ class FinancialPersistenceIntegrationTest extends TestCase
         DB::transaction(fn () => DB::table('payments')->where('id', $payment->id)->delete());
     }
 
+    public function test_only_one_valid_receipt_per_payment(): void
+    {
+        $payment = $this->payment();
+        $this->receipt($payment);
+        $this->expectException(QueryException::class);
+        DB::transaction(fn () => $this->receipt($payment, 2));
+    }
+
+    public function test_voided_receipt_is_preserved_when_replaced(): void
+    {
+        $payment = $this->payment();
+        $original = $this->receipt($payment);
+        $this->voidReceipt($original);
+        $replacement = $this->receipt($payment, 2, [
+            'supersedes_receipt_id' => $original->id, 'issued_at' => $this->time->addMinutes(2),
+        ]);
+
+        $this->assertSame(Receipt::STATUS_VOIDED, $original->fresh()->status);
+        $this->assertSame($original->id, $replacement->supersededReceipt->id);
+        $this->assertSame($replacement->id, $payment->validReceipt()->sole()->id);
+        $this->assertDatabaseCount('receipts', 2);
+    }
+
+    public function test_receipt_number_remains_unique_across_payments(): void
+    {
+        $this->receipt($this->payment());
+        $payment = $this->payment(2);
+        $this->expectException(QueryException::class);
+        DB::transaction(fn () => $this->receipt($payment));
+    }
+
     public function test_payment_amount_is_immutable(): void
     {
         $payment = $this->payment();
@@ -164,5 +239,19 @@ class FinancialPersistenceIntegrationTest extends TestCase
     {
         $this->expectException(LogicException::class);
         $this->payment()->delete();
+    }
+
+    public function test_original_receipt_snapshot_is_immutable(): void
+    {
+        $receipt = $this->receipt($this->payment());
+        $this->expectException(LogicException::class);
+        $receipt->update(['snapshot' => ['amount' => '1.00']]);
+    }
+
+    public function test_voiding_receipt_without_metadata_is_rejected(): void
+    {
+        $receipt = $this->receipt($this->payment());
+        $this->expectException(LogicException::class);
+        $receipt->update(['status' => Receipt::STATUS_VOIDED]);
     }
 }
