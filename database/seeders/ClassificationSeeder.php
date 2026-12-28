@@ -50,7 +50,7 @@ class ClassificationSeeder extends Seeder
 
         DB::transaction(function () use ($classifications, $admin) {
             foreach ($classifications as $classification) {
-                ConcessionaireClassification::updateOrCreate(
+                ConcessionaireClassification::firstOrCreate(
                     ['code' => $classification['code']],
                     [
                         'name' => $classification['name'],

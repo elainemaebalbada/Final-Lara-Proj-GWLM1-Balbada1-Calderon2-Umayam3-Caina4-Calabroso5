@@ -12,6 +12,9 @@ use App\Http\Controllers\ServiceConnectionController;
 use App\Http\Controllers\MeterReadingController;
 use App\Http\Controllers\MeterIssueController;
 use App\Http\Controllers\MeterReplacementController;
+use App\Http\Controllers\ClassificationHistoryController;
+use App\Http\Controllers\ConcessionaireClassificationController;
+use App\Http\Controllers\WaterRateController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -316,6 +319,89 @@ Route::middleware([
         '/service-connections/{serviceConnection}/status',
         [ServiceConnectionController::class, 'changeStatus']
     )->middleware('role:ADMIN')->name('service-connections.status');
+});
+
+Route::middleware([
+    'auth',
+    'account.active',
+    'password.changed',
+])->group(function () {
+    Route::get('/classifications', [
+        ConcessionaireClassificationController::class,
+        'index',
+    ])->middleware('role:ADMIN,STAFF')->name('classifications.index');
+
+    Route::get('/water-rates', [
+        WaterRateController::class,
+        'index',
+    ])->middleware('role:ADMIN,STAFF')->name('water-rates.index');
+
+    Route::middleware('role:ADMIN')->group(function () {
+
+        // Concessionaire Classification Management
+        Route::get('/classifications/create', [
+            ConcessionaireClassificationController::class,
+            'create',
+        ])->name('classifications.create');
+
+        Route::post('/classifications', [
+            ConcessionaireClassificationController::class,
+            'store',
+        ])->name('classifications.store');
+
+        Route::get('/classifications/{classification}/edit', [
+            ConcessionaireClassificationController::class,
+            'edit',
+        ])->name('classifications.edit');
+
+        Route::put('/classifications/{classification}', [
+            ConcessionaireClassificationController::class,
+            'update',
+        ])->name('classifications.update');
+
+        Route::patch('/classifications/{classification}/toggle-status', [
+            ConcessionaireClassificationController::class,
+            'toggleStatus',
+        ])->name('classifications.toggle-status');
+
+        // Classification History
+        Route::get('/classification-history', [
+            ClassificationHistoryController::class,
+            'index',
+        ])->name('classifications.history');
+
+        // Module 6: Water Tariff Management
+        Route::get('/water-rates/create', [
+            WaterRateController::class,
+            'create',
+        ])->name('water-rates.create');
+
+        Route::post('/water-rates', [
+            WaterRateController::class,
+            'store',
+        ])->name('water-rates.store');
+
+        Route::get('/water-rates/{waterRate}/edit', [
+            WaterRateController::class,
+            'edit',
+        ])->name('water-rates.edit');
+
+        Route::put('/water-rates/{waterRate}', [
+            WaterRateController::class,
+            'update',
+        ])->name('water-rates.update');
+
+        // Tariff Activation and Scheduling
+        Route::post('/water-rates/{waterRate}/activate', [
+            WaterRateController::class,
+            'activate',
+        ])->name('water-rates.activate');
+
+        Route::delete('/water-rates/{waterRate}', [
+            WaterRateController::class,
+            'destroy',
+        ])->name('water-rates.destroy');
+    });
 });
 
 require __DIR__.'/auth.php';
