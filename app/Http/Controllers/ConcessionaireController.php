@@ -38,6 +38,229 @@ class ConcessionaireController extends Controller
         ));
     }
 
+
+    public function index(Request $request)
+    {
+        $query = Concessionaire::query()
+            ->with([
+                'serviceConnection',
+                'classification',
+            ]);
+
+
+
+    // Search concessionaires (case-insensitive).
+    $search = trim($request->query('search', ''));
+
+    if ($search !== '') {
+
+        // Split full-name searches into individual words.
+        $searchTerms = preg_split(
+            '/\s+/',
+            mb_strtolower($search),
+            -1,
+            PREG_SPLIT_NO_EMPTY
+        );
+
+        // Every search term must match at least one searchable field.
+        foreach ($searchTerms as $term) {
+
+            $searchValue = '%' . $term . '%';
+
+            $query->where(function ($q) use ($searchValue) {
+
+                $q->whereRaw(
+                    'LOWER(meter_number) LIKE ?',
+                    [$searchValue]
+                )
+                ->orWhereRaw(
+                    'LOWER(first_name) LIKE ?',
+                    [$searchValue]
+                )
+                ->orWhereRaw(
+                    'LOWER(middle_name) LIKE ?',
+                    [$searchValue]
+                )
+                ->orWhereRaw(
+                    'LOWER(last_name) LIKE ?',
+                    [$searchValue]
+                )
+                ->orWhereRaw(
+                    'LOWER(establishment_name) LIKE ?',
+                    [$searchValue]
+                )
+                ->orWhereHas('serviceConnection', function ($connection) use ($searchValue) {
+
+                    $connection->whereRaw(
+                        'LOWER(connection_number) LIKE ?',
+                        [$searchValue]
+                    );
+
+                });
+
+            });
+
+        }
+    }
+
+
+        // Filter by meter status.
+        $status = $request->query('status');
+
+        if (in_array($status, MeterStatus::values(), true)) {
+            $query->where('status', $status);
+        }
+
+        // Allow only approved sortable columns.
+        $allowedSorts = [
+            'meter_number',
+            'first_name',
+            'last_name',
+            'installation_date',
+            'status',
+        ];
+
+        $sort = $request->query('sort', 'meter_number');
+
+        if (!in_array($sort, $allowedSorts, true)) {
+            $sort = 'meter_number';
+        }
+
+        $direction = strtolower($request->query('direction', 'asc'));
+
+        if (!in_array($direction, ['asc', 'desc'], true)) {
+            $direction = 'asc';
+        }
+
+        $query->orderBy($sort, $direction);
+
+        // Paginate results and preserve search/filter parameters.
+        $concessionaires = $query
+            ->paginate(10)
+            ->withQueryString();
+
+        return view('concessionaires.index', compact(
+            'concessionaires',
+            'search',
+            'status',
+            'sort',
+            'direction'
+        ));
+    }
+
+
+    public function show(Concessionaire $concessionaire)
+    {
+        $concessionaire->load([
+            'serviceConnection',
+            'classification',
+            'registeredBy',
+        ]);
+
+        return view('concessionaires.show', compact(
+            'concessionaire'
+        ));
+    }
+
+
+    public function edit(Concessionaire $concessionaire)
+    {
+        abort_unless(request()->user()?->isAdmin(), 403);
+
+        return view('concessionaires.edit', compact(
+            'concessionaire'
+        ));
+    }
+
+    public function update(
+        Request $request,
+        Concessionaire $concessionaire
+    ) {
+        abort_unless($request->user()?->isAdmin(), 403);
+
+        $validated = $request->validate([
+            'first_name' => [
+                'required',
+                'string',
+                'max:100',
+            ],
+
+            'middle_name' => [
+                'nullable',
+                'string',
+                'max:100',
+            ],
+
+            'last_name' => [
+                'required',
+                'string',
+                'max:100',
+            ],
+
+            'establishment_name' => [
+                'nullable',
+                'string',
+                'max:150',
+            ],
+
+            'contact_number' => [
+                'nullable',
+                'string',
+                'max:30',
+            ],
+        ]);
+
+        $actor = $request->user();
+
+        DB::transaction(function () use (
+            $concessionaire,
+            $validated,
+            $actor,
+            $request
+        ) {
+            // Preserve the original values for audit logging.
+            $oldValues = $concessionaire->only([
+                'first_name',
+                'middle_name',
+                'last_name',
+                'establishment_name',
+                'contact_number',
+            ]);
+
+            // Update only permitted customer information.
+            $concessionaire->update($validated);
+
+            // Capture the updated values.
+            $newValues = $concessionaire->fresh()->only([
+                'first_name',
+                'middle_name',
+                'last_name',
+                'establishment_name',
+                'contact_number',
+            ]);
+
+            // Record the changes using the existing AuditService.
+            $this->auditService->record(
+                $actor,
+                'UPDATE',
+                'CONCESSIONAIRE',
+                $concessionaire->meter_number,
+                'Concessionaire customer information updated.',
+                $oldValues,
+                $newValues,
+                null,
+                $request->ip()
+            );
+        });
+
+        return redirect()
+            ->route('concessionaires.show', $concessionaire->meter_number)
+            ->with(
+                'success',
+                'Concessionaire information updated successfully.'
+            );
+    }
+
     public function store(Request $request)
     {
         abort_unless($request->user()?->isAdmin(), 403);
@@ -84,7 +307,7 @@ class ConcessionaireController extends Controller
             'installation_date' => [
                 'required',
                 'date',
-                'before_or_equal:today',
+                'before_or_equal:'.now('Asia/Manila')->toDateString(),
             ],
 
             'initial_reading' => [

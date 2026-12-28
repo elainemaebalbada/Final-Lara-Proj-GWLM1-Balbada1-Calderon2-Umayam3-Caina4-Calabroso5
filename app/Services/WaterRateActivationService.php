@@ -25,7 +25,7 @@ class WaterRateActivationService
         User $actor,
         ?string $ipAddress = null,
     ): WaterRate {
-        if (! $actor->exists || ! $actor->isAdmin()) {
+        if (! $actor->exists || ! $actor->isActive() || ! $actor->isAdmin()) {
             abort(403, 'Only administrators can activate water tariffs.');
         }
 
@@ -48,29 +48,31 @@ class WaterRateActivationService
                 ]);
             }
 
-            $today = CarbonImmutable::today();
+            $today = CarbonImmutable::now('Asia/Manila')->toDateString();
 
-            $effectiveFrom = CarbonImmutable::parse(
-                $lockedRate->effective_from->format('Y-m-d')
-            );
+            $effectiveFrom = $lockedRate->effective_from->format('Y-m-d');
 
-            $effectiveUntil = $lockedRate->effective_until
-                ? CarbonImmutable::parse(
-                    $lockedRate->effective_until->format('Y-m-d')
-                )
-                : null;
+            $effectiveUntil = $lockedRate->effective_until?->format('Y-m-d');
 
             if (
                 $effectiveUntil !== null
-                && $effectiveUntil->lessThanOrEqualTo($today)
+                && $effectiveUntil <= $today
             ) {
                 throw ValidationException::withMessages([
                     'effective_until' => 'An expired tariff cannot be activated.',
                 ]);
             }
 
-            if ($effectiveFrom->greaterThan($today)) {
+            if ($effectiveFrom > $today) {
                 $this->assertNoScheduledOverlap($lockedRate);
+
+                $this->periodValidator->assertNoOverlap(
+                    $lockedRate->classification_id,
+                    $lockedRate->effective_from->format('Y-m-d'),
+                    $lockedRate->effective_until?->format('Y-m-d'),
+                    $lockedRate->id,
+                    allowActiveReplacement: true
+                );
 
                 $lockedRate->update([
                     'status' => WaterRate::STATUS_SCHEDULED,
@@ -112,7 +114,7 @@ class WaterRateActivationService
     public function activateDueScheduled(
         ?CarbonImmutable $now = null
     ): int {
-        $today = ($now ?? CarbonImmutable::now())->toDateString();
+        $today = ($now ?? CarbonImmutable::now())->setTimezone('Asia/Manila')->toDateString();
 
         $scheduledRates = WaterRate::query()
             ->where('status', WaterRate::STATUS_SCHEDULED)

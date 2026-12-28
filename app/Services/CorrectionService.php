@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Rules\PhilippineMobileNumber;
 use App\Enums\CorrectionStatus;
 use App\Models\CorrectionRequest;
 use App\Models\User;
@@ -13,8 +14,36 @@ use LogicException;
 
 class CorrectionService
 {
+    public const PROFILE_FIELDS = [
+        'first_name' => 'First name',
+        'middle_name' => 'Middle name',
+        'last_name' => 'Last name',
+        'contact_number' => 'Contact number',
+    ];
+
+    private function profileField(string $type, array $changes): string
+    {
+        $field = strtolower($type);
+        if (! isset(self::PROFILE_FIELDS[$field]) || strtoupper($field) !== $type
+            || array_keys($changes) !== [$field]) {
+            throw ValidationException::withMessages(['field' => 'Select one supported profile field.']);
+        }
+
+        Validator::make($changes, [
+            $field => [
+                'present',
+                in_array($field, ['first_name', 'last_name'], true) ? 'required' : 'nullable',
+                'string',
+                $field === 'contact_number' ? new PhilippineMobileNumber() : 'max:100',
+            ],
+        ])->validate();
+
+        return $field;
+    }
+
     public function __construct(
         private readonly AuditService $auditService,
+        private readonly EmployeeManagementService $employeeService,
     ) {}
 
     public function submit(
@@ -38,9 +67,38 @@ class CorrectionService
             $ipAddress,
         ): CorrectionRequest {
             $requester = User::query()
+                ->lockForUpdate()
                 ->findOrFail($requester->getKey());
 
             $this->authorizeRequester($requester);
+
+            if (trim($entityType) === 'users') {
+                if (trim($entityKey) !== (string) $requester->id) {
+                    throw new AuthorizationException('You can request changes only to your own profile.');
+                }
+
+                $field = $this->profileField($correctionType, $requestedChanges);
+                $value = $requestedChanges[$field];
+                if (is_string($value)) {
+                    $value = trim($value) === '' ? null : trim($value);
+                }
+                $requestedChanges = [$field => $value];
+                $originalValues = [$field => $requester->{$field}];
+
+                if ($originalValues === $requestedChanges) {
+                    throw ValidationException::withMessages(['value' => 'Enter a different value.']);
+                }
+
+                // The employee row lock serializes concurrent submissions for this user.
+                if (CorrectionRequest::query()
+                    ->where('entity_type', 'users')
+                    ->where('entity_key', (string) $requester->id)
+                    ->where('correction_type', $correctionType)
+                    ->where('status', CorrectionStatus::PENDING->value)
+                    ->exists()) {
+                    throw ValidationException::withMessages(['field' => 'A request for this field is already pending.']);
+                }
+            }
 
             $validated = Validator::make([
                 'entity_type' => trim($entityType),
@@ -118,6 +176,101 @@ class CorrectionService
         );
     }
 
+    /**
+     * Execute one approved employee profile correction.
+     */
+    public function execute(
+        User $executor,
+        int $correctionRequestId,
+        ?string $ipAddress = null,
+    ): CorrectionRequest {
+        return DB::transaction(function () use (
+            $executor,
+            $correctionRequestId,
+            $ipAddress,
+        ): CorrectionRequest {
+            $executor = User::query()
+                ->findOrFail($executor->getKey());
+
+            $this->authorizeReviewer($executor);
+
+            $correctionRequest = CorrectionRequest::query()
+                ->lockForUpdate()
+                ->findOrFail($correctionRequestId);
+
+            if (! $correctionRequest->canBeExecuted()) {
+                throw ValidationException::withMessages([
+                    'status' => [
+                        'Only approved correction requests can be executed.',
+                    ],
+                ]);
+            }
+
+            if ($correctionRequest->entity_type !== 'users'
+                || (string) $correctionRequest->entity_key !== (string) $correctionRequest->requested_by) {
+                throw ValidationException::withMessages(['correction' => 'Unsupported correction target.']);
+            }
+
+            $changes = $correctionRequest->requested_changes ?? [];
+            $original = $correctionRequest->original_values ?? [];
+            $field = $this->profileField($correctionRequest->correction_type, $changes);
+            if (array_keys($original) !== [$field]) {
+                throw ValidationException::withMessages(['correction' => 'Invalid original field.']);
+            }
+
+            // Acquire the employee management lock before taking an employee row lock.
+            $this->employeeService->lockEmployeeManagement();
+            $employee = User::query()->lockForUpdate()->findOrFail($correctionRequest->requested_by);
+            $expectedValue = $original[$field];
+            if ($employee->{$field} !== $expectedValue) {
+                throw ValidationException::withMessages([
+                    $field => 'This field has changed since submission. Review the current profile before proceeding.',
+                ]);
+            }
+
+            $attributes = $employee->only(['first_name', 'middle_name', 'last_name', 'contact_number', 'email']);
+            $attributes[$field] = $changes[$field];
+            $attributes['reason'] = $correctionRequest->reason;
+            $updatedEmployee = $this->employeeService->update(
+                actor: $executor,
+                employeeId: $employee->id,
+                attributes: $attributes,
+                ipAddress: $ipAddress,
+            );
+
+            $correctionRequest->forceFill([
+                'status' => CorrectionStatus::EXECUTED,
+                'executed_by' => $executor->id,
+                'executed_at' => now(),
+            ])->save();
+
+            $this->auditService->record(
+                actor: $executor,
+                action: 'CORRECTION_EXECUTED',
+                entityType: 'correction_requests',
+                entityKey: $correctionRequest->id,
+                description: sprintf(
+                    'Correction request %s was executed for employee %s.',
+                    $correctionRequest->number,
+                    $updatedEmployee->employee_number,
+                ),
+                oldValues: [
+                    'status' => CorrectionStatus::APPROVED->value,
+                    $field => $expectedValue,
+                ],
+                newValues: [
+                    'status' => CorrectionStatus::EXECUTED->value,
+                    $field => $updatedEmployee->{$field},
+                    'executed_by' => $executor->id,
+                ],
+                reason: $correctionRequest->reason,
+                ipAddress: $ipAddress,
+            );
+
+            return $correctionRequest->refresh();
+        });
+    }
+
     private function review(
         User $reviewer,
         int $correctionRequestId,
@@ -192,9 +345,7 @@ class CorrectionService
 
             $action = match ($decision) {
                 CorrectionStatus::APPROVED => 'CORRECTION_APPROVED',
-
                 CorrectionStatus::REJECTED => 'CORRECTION_REJECTED',
-
                 default => throw new LogicException(
                     'Unsupported review decision.'
                 ),

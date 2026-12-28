@@ -40,10 +40,10 @@ return new class extends Migration
     public function down(): void
     {
         if (DB::getDriverName() === 'pgsql') {
-            DB::statement('
+            DB::statement("
                 ALTER TABLE concessionaire_classifications
                 DROP CONSTRAINT IF EXISTS concessionaire_classifications_status_check
-            ');
+            ");
         }
 
         Schema::dropIfExists('concessionaire_classifications');

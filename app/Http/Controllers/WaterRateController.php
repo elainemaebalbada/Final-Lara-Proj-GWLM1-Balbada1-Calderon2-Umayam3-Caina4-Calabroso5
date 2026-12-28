@@ -26,6 +26,12 @@ class WaterRateController extends Controller
      */
     public function index(Request $request): View
     {
+        abort_unless(
+            $request->user()?->isAdmin()
+                || $request->user()?->isTreasurer(),
+            403
+        );
+
         $query = WaterRate::query()
             ->with(['classification', 'tiers'])
             ->withCount('tiers');
@@ -211,6 +217,8 @@ class WaterRateController extends Controller
             'tiers.*.rate_per_m3' => ['required', 'numeric', 'min:0'],
         ]);
 
+        $validated['effective_until'] ??= null;
+
         if (
             $validated['effective_until'] !== null
             && $validated['effective_until'] <= $validated['effective_from']
@@ -236,7 +244,8 @@ class WaterRateController extends Controller
             $this->periodValidator->assertNoOverlap(
                 $classification->id,
                 $validated['effective_from'],
-                $validated['effective_until']
+                $validated['effective_until'],
+                allowActiveReplacement: true
             );
 
             $version = (int) WaterRate::query()
@@ -316,6 +325,8 @@ class WaterRateController extends Controller
             'tiers.*.rate_per_m3' => ['required', 'numeric', 'min:0'],
         ]);
 
+        $validated['effective_until'] ??= null;
+
         if (
             $validated['effective_until'] !== null
             && $validated['effective_until'] <= $validated['effective_from']
@@ -344,7 +355,8 @@ class WaterRateController extends Controller
                 $lockedRate->classification_id,
                 $validated['effective_from'],
                 $validated['effective_until'],
-                $lockedRate->id
+                $lockedRate->id,
+                allowActiveReplacement: true
             );
 
             $lockedRate->update([

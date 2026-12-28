@@ -24,18 +24,24 @@ class WaterRateTierValidationService
                 'tiers.*.lower_bound' => [
                     'required',
                     'numeric',
+                    'decimal:0,3',
                     'min:0',
+                    'max:99999999999.999',
                 ],
                 'tiers.*.upper_bound' => [
                     'present',
                     'nullable',
                     'numeric',
+                    'decimal:0,3',
                     'min:0',
+                    'max:99999999999.999',
                 ],
                 'tiers.*.rate_per_m3' => [
                     'required',
                     'numeric',
+                    'decimal:0,4',
                     'min:0',
+                    'max:99999999.9999',
                 ],
             ]
         )->validate();
@@ -120,13 +126,9 @@ class WaterRateTierValidationService
      */
     private function scaled(string|int|float $value, int $scale): int
     {
-        $formatted = number_format(
-            (float) $value,
-            $scale,
-            '.',
-            ''
-        );
-
-        return (int) str_replace('.', '', $formatted);
+        return \Brick\Math\BigDecimal::of((string) $value)
+            ->toScale($scale)
+            ->getUnscaledValue()
+            ->toInt();
     }
 }

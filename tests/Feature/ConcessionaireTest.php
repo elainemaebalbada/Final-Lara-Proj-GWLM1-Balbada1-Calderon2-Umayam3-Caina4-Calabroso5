@@ -22,8 +22,20 @@ class ConcessionaireTest extends TestCase
     {
         parent::setUp();
 
-        // Temporary routes for testing only.
-        // Does not modify routes/web.php.
+        // ==========================================
+        // TEMPORARY TEST ROUTES
+        // These do not modify routes/web.php.
+        // ==========================================
+
+        // Concessionaire Listing
+        Route::get(
+            '/__testing/concessionaires',
+            [ConcessionaireController::class, 'index']
+        )->name('concessionaires.index')->middleware([
+            'web',
+            ShareErrorsFromSession::class,
+        ]);
+        // Registration Form
         Route::get(
             '/__testing/concessionaires/create',
             [ConcessionaireController::class, 'create']
@@ -32,14 +44,44 @@ class ConcessionaireTest extends TestCase
             ShareErrorsFromSession::class,
         ]);
 
+        // Registration Submission
         Route::post(
             '/__testing/concessionaires',
             [ConcessionaireController::class, 'store']
         )->name('concessionaires.store');
 
-        // Refresh route-name lookups after registering test routes.
+        // Edit Form
+        Route::get(
+            '/__testing/concessionaires/{concessionaire}/edit',
+            [ConcessionaireController::class, 'edit']
+        )->name('concessionaires.edit')->middleware([
+            'web',
+            ShareErrorsFromSession::class,
+        ]);
+
+        // Update Submission
+        Route::put(
+            '/__testing/concessionaires/{concessionaire}',
+            [ConcessionaireController::class, 'update']
+        )->name('concessionaires.update')->middleware([
+            'web',
+            ShareErrorsFromSession::class,
+        ]);
+
+        // Details Route (redirect destination)
+        Route::get(
+            '/__testing/concessionaires/{concessionaire}',
+            [ConcessionaireController::class, 'show']
+        )->name('concessionaires.show');
+
+        // Refresh route-name lookups.
         Route::getRoutes()->refreshNameLookups();
     }
+
+
+    // ==========================================
+    // TEST DATA HELPERS
+    // ==========================================
 
     private function createDependencies(): array
     {
@@ -62,7 +104,11 @@ class ConcessionaireTest extends TestCase
             'current_ownership_version' => 1,
         ]);
 
-        return [$admin, $classification, $serviceConnection];
+        return [
+            $admin,
+            $classification,
+            $serviceConnection,
+        ];
     }
 
     private function createConcessionaire(
@@ -237,7 +283,7 @@ class ConcessionaireTest extends TestCase
     }
 
     // ==========================================
-    // CONTROLLER AND AUTHORIZATION TESTS
+    // ORIGINAL CONTROLLER AND AUTHORIZATION TESTS
     // ==========================================
 
     public function test_admin_can_view_concessionaire_registration_form(): void
@@ -270,7 +316,7 @@ class ConcessionaireTest extends TestCase
     }
 
     // ==========================================
-    // VALIDATION TESTS
+    // ORIGINAL VALIDATION TESTS
     // ==========================================
 
     public function test_inactive_classification_is_rejected(): void
@@ -283,7 +329,8 @@ class ConcessionaireTest extends TestCase
         ]);
 
         $response = $this->actingAs($admin)
-            ->post('/__testing/concessionaires',
+            ->post(
+                '/__testing/concessionaires',
                 $this->validRegistrationData(
                     $classification,
                     $serviceConnection
@@ -307,7 +354,8 @@ class ConcessionaireTest extends TestCase
         ]);
 
         $response = $this->actingAs($admin)
-            ->post('/__testing/concessionaires',
+            ->post(
+                '/__testing/concessionaires',
                 $this->validRegistrationData(
                     $classification,
                     $serviceConnection
@@ -333,7 +381,8 @@ class ConcessionaireTest extends TestCase
         );
 
         $response = $this->actingAs($admin)
-            ->post('/__testing/concessionaires',
+            ->post(
+                '/__testing/concessionaires',
                 $this->validRegistrationData(
                     $classification,
                     $serviceConnection
@@ -353,7 +402,8 @@ class ConcessionaireTest extends TestCase
             $this->createDependencies();
 
         $response = $this->actingAs($admin)
-            ->post('/__testing/concessionaires',
+            ->post(
+                '/__testing/concessionaires',
                 $this->validRegistrationData(
                     $classification,
                     $serviceConnection,
@@ -369,7 +419,7 @@ class ConcessionaireTest extends TestCase
     }
 
     // ==========================================
-    // AUDIT LOGGING TESTS
+    // ORIGINAL REGISTRATION AUDIT TEST
     // ==========================================
 
     public function test_successful_registration_creates_audit_record(): void
@@ -378,7 +428,8 @@ class ConcessionaireTest extends TestCase
             $this->createDependencies();
 
         $response = $this->actingAs($admin)
-            ->post('/__testing/concessionaires',
+            ->post(
+                '/__testing/concessionaires',
                 $this->validRegistrationData(
                     $classification,
                     $serviceConnection
@@ -400,4 +451,539 @@ class ConcessionaireTest extends TestCase
             'entity_key' => '0000987654',
         ]);
     }
+
+    // ==========================================
+    // CONCESSIONAIRE UPDATE TESTS
+    // ==========================================
+
+    public function test_admin_can_view_concessionaire_edit_form(): void
+    {
+        [$admin, $classification, $serviceConnection] =
+            $this->createDependencies();
+
+        $concessionaire = $this->createConcessionaire(
+            $admin,
+            $classification,
+            $serviceConnection
+        );
+
+        $response = $this->actingAs($admin)
+            ->get(
+                '/__testing/concessionaires/'
+                . $concessionaire->meter_number
+                . '/edit'
+            );
+
+        $response->assertOk()
+            ->assertViewIs('concessionaires.edit');
+    }
+
+    public function test_staff_cannot_view_concessionaire_edit_form(): void
+    {
+        [$admin, $classification, $serviceConnection] =
+            $this->createDependencies();
+
+        $concessionaire = $this->createConcessionaire(
+            $admin,
+            $classification,
+            $serviceConnection
+        );
+
+        $staff = User::factory()->collector()->create();
+
+        $this->actingAs($staff)
+            ->get(
+                '/__testing/concessionaires/'
+                . $concessionaire->meter_number
+                . '/edit'
+            )
+            ->assertForbidden();
+    }
+
+    public function test_staff_cannot_update_concessionaire(): void
+    {
+        [$admin, $classification, $serviceConnection] =
+            $this->createDependencies();
+
+        $concessionaire = $this->createConcessionaire(
+            $admin,
+            $classification,
+            $serviceConnection
+        );
+
+        $staff = User::factory()->collector()->create();
+
+        $this->actingAs($staff)
+            ->put(
+                '/__testing/concessionaires/'
+                . $concessionaire->meter_number,
+                [
+                    'first_name' => 'Updated',
+                    'middle_name' => 'Test',
+                    'last_name' => 'Customer',
+                ]
+            )
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('concessionaires', [
+            'meter_number' => $concessionaire->meter_number,
+            'first_name' => 'Juan',
+            'last_name' => 'Dela Cruz',
+        ]);
+    }
+
+    public function test_admin_can_update_concessionaire_information(): void
+    {
+        [$admin, $classification, $serviceConnection] =
+            $this->createDependencies();
+
+        $concessionaire = $this->createConcessionaire(
+            $admin,
+            $classification,
+            $serviceConnection
+        );
+
+        $response = $this->actingAs($admin)
+            ->put(
+                '/__testing/concessionaires/'
+                . $concessionaire->meter_number,
+                [
+                    'first_name' => 'Juan Carlos',
+                    'middle_name' => 'Santos',
+                    'last_name' => 'Dela Cruz',
+                    'establishment_name' => 'Sample Business',
+                    'contact_number' => '09987654321',
+                ]
+            );
+
+        $response->assertRedirect(
+            route(
+                'concessionaires.show',
+                $concessionaire->meter_number
+            )
+        );
+
+        $this->assertDatabaseHas('concessionaires', [
+            'meter_number' => $concessionaire->meter_number,
+            'first_name' => 'Juan Carlos',
+            'middle_name' => 'Santos',
+            'last_name' => 'Dela Cruz',
+            'establishment_name' => 'Sample Business',
+            'contact_number' => '09987654321',
+        ]);
+    }
+
+    public function test_concessionaire_update_rejects_invalid_information(): void
+    {
+        [$admin, $classification, $serviceConnection] =
+            $this->createDependencies();
+
+        $concessionaire = $this->createConcessionaire(
+            $admin,
+            $classification,
+            $serviceConnection
+        );
+
+        $response = $this->actingAs($admin)
+            ->put(
+                '/__testing/concessionaires/'
+                . $concessionaire->meter_number,
+                [
+                    'first_name' => '',
+                    'middle_name' => 'Santos',
+                    'last_name' => '',
+                    'establishment_name' => str_repeat('A', 151),
+                    'contact_number' => '09123456789',
+                ]
+            );
+
+        $response->assertSessionHasErrors([
+            'first_name',
+            'last_name',
+            'establishment_name',
+        ]);
+
+        $this->assertDatabaseHas('concessionaires', [
+            'meter_number' => $concessionaire->meter_number,
+            'first_name' => 'Juan',
+            'last_name' => 'Dela Cruz',
+        ]);
+    }
+
+
+    public function test_update_does_not_change_protected_meter_information(): void
+    {
+        [$admin, $classification, $serviceConnection] =
+            $this->createDependencies();
+
+        $concessionaire = $this->createConcessionaire(
+            $admin,
+            $classification,
+            $serviceConnection
+        );
+
+        $originalMeterNumber = $concessionaire->meter_number;
+
+        // Attempt to update customer information while submitting
+        // unauthorized changes to protected meter fields.
+        $this->actingAs($admin)
+            ->put(
+                '/__testing/concessionaires/'
+                . $concessionaire->meter_number,
+                [
+                    'first_name' => 'Juan Updated',
+                    'middle_name' => 'Santos',
+                    'last_name' => 'Dela Cruz',
+
+                    // Protected fields must not be changed.
+                    'meter_number' => '9999999999',
+                    'service_connection_id' => 999,
+                    'classification_id' => 999,
+                    'installation_date' => '2026-01-01',
+                    'initial_reading' => '999.000',
+                    'status' => 'REPLACED',
+                    'registered_by' => 999,
+                ]
+            );
+
+        // Retrieve the updated concessionaire from the database.
+        $updated = $concessionaire->fresh();
+
+        // Confirm customer information was updated.
+        $this->assertSame(
+            'Juan Updated',
+            $updated->first_name
+        );
+
+        // Confirm protected information remains unchanged.
+        $this->assertSame(
+            $originalMeterNumber,
+            $updated->meter_number
+        );
+
+        $this->assertSame(
+            $serviceConnection->id,
+            $updated->service_connection_id
+        );
+
+        $this->assertSame(
+            $classification->id,
+            $updated->classification_id
+        );
+
+        $this->assertSame(
+            '2026-12-23',
+            $updated->installation_date->format('Y-m-d')
+        );
+
+        $this->assertSame(
+            '0.000',
+            $updated->initial_reading
+        );
+
+        $this->assertSame(
+            MeterStatus::ACTIVE,
+            $updated->status
+        );
+
+        $this->assertSame(
+            $admin->id,
+            $updated->registered_by
+        );
+
+        // Confirm the attempted replacement meter number
+        // was never created.
+        $this->assertDatabaseMissing('concessionaires', [
+            'meter_number' => '9999999999',
+        ]);
+    }
+
+
+    // ==========================================
+    // UPDATE AUDIT LOGGING TESTS
+    // ==========================================
+
+    public function test_successful_update_creates_audit_record(): void
+    {
+        [$admin, $classification, $serviceConnection] =
+            $this->createDependencies();
+
+        $concessionaire = $this->createConcessionaire(
+            $admin,
+            $classification,
+            $serviceConnection
+        );
+
+        $this->actingAs($admin)
+            ->put(
+                '/__testing/concessionaires/'
+                . $concessionaire->meter_number,
+                [
+                    'first_name' => 'Juan Updated',
+                    'middle_name' => 'Santos',
+                    'last_name' => 'Dela Cruz',
+                    'establishment_name' => null,
+                    'contact_number' => '09987654321',
+                ]
+            )
+            ->assertRedirect(
+                route(
+                    'concessionaires.show',
+                    $concessionaire->meter_number
+                )
+            );
+
+        $this->assertDatabaseHas('activity_logs', [
+            'user_id' => $admin->id,
+            'action' => 'UPDATE',
+            'entity_type' => 'CONCESSIONAIRE',
+            'entity_key' => $concessionaire->meter_number,
+        ]);
+    }
+
+    // ==========================================
+    // CONCESSIONAIRE LISTING TESTS
+    // ==========================================
+
+    public function test_authenticated_admin_can_view_concessionaire_listing(): void
+    {
+        [$admin, $classification, $serviceConnection] =
+            $this->createDependencies();
+
+        $this->createConcessionaire(
+            $admin,
+            $classification,
+            $serviceConnection
+        );
+
+        $response = $this->actingAs($admin)
+            ->get('/__testing/concessionaires');
+
+        $response->assertOk()
+            ->assertViewIs('concessionaires.index')
+            ->assertViewHas('concessionaires');
+    }
+
+    public function test_concessionaire_search_finds_meter_number(): void
+    {
+        [$admin, $classification, $serviceConnection] =
+            $this->createDependencies();
+
+        $this->createConcessionaire(
+            $admin,
+            $classification,
+            $serviceConnection
+        );
+
+        $response = $this->actingAs($admin)
+            ->get('/__testing/concessionaires?search=0000123456');
+
+        $response->assertOk();
+
+        $results = $response->viewData('concessionaires');
+
+        $this->assertCount(1, $results);
+        $this->assertSame(
+            '0000123456',
+            $results->first()->meter_number
+        );
+    }
+
+    public function test_concessionaire_search_is_case_insensitive(): void
+    {
+        [$admin, $classification, $serviceConnection] =
+            $this->createDependencies();
+
+        $this->createConcessionaire(
+            $admin,
+            $classification,
+            $serviceConnection
+        );
+
+        $response = $this->actingAs($admin)
+            ->get('/__testing/concessionaires?search=JUAN');
+
+        $response->assertOk();
+
+        $results = $response->viewData('concessionaires');
+
+        $this->assertCount(1, $results);
+
+        $this->assertSame(
+            'Juan',
+            $results->first()->first_name
+        );
+    }
+
+    public function test_concessionaire_can_be_filtered_by_meter_status(): void
+    {
+        [$admin, $classification, $serviceConnection] =
+            $this->createDependencies();
+
+        $this->createConcessionaire(
+            $admin,
+            $classification,
+            $serviceConnection,
+            [
+                'meter_number' => '0000000001',
+                'status' => MeterStatus::ACTIVE,
+            ]
+        );
+
+        $this->createConcessionaire(
+            $admin,
+            $classification,
+            $serviceConnection,
+            [
+                'meter_number' => '0000000002',
+                'status' => MeterStatus::DISCONNECTED,
+            ]
+        );
+
+        $response = $this->actingAs($admin)
+            ->get('/__testing/concessionaires?status=ACTIVE');
+
+        $response->assertOk();
+
+        $results = $response->viewData('concessionaires');
+
+        $this->assertCount(1, $results);
+
+        $this->assertSame(
+            MeterStatus::ACTIVE,
+            $results->first()->status
+        );
+    }
+
+    public function test_concessionaires_can_be_sorted_by_meter_number(): void
+    {
+        [$admin, $classification, $serviceConnection] =
+            $this->createDependencies();
+
+        $this->createConcessionaire(
+            $admin,
+            $classification,
+            $serviceConnection,
+            ['meter_number' => '0000000002']
+        );
+
+        $this->createConcessionaire(
+            $admin,
+            $classification,
+            $serviceConnection,
+            ['meter_number' => '0000000001']
+        );
+
+        $response = $this->actingAs($admin)
+            ->get(
+                '/__testing/concessionaires?sort=meter_number&direction=asc'
+            );
+
+        $response->assertOk();
+
+        $results = $response->viewData('concessionaires');
+
+        $this->assertSame(
+            '0000000001',
+            $results->first()->meter_number
+        );
+
+        $this->assertSame(
+            '0000000002',
+            $results->last()->meter_number
+        );
+    }
+
+    public function test_concessionaire_listing_is_paginated(): void
+    {
+        [$admin, $classification, $serviceConnection] =
+            $this->createDependencies();
+
+        for ($i = 1; $i <= 12; $i++) {
+
+            $this->createConcessionaire(
+                $admin,
+                $classification,
+                $serviceConnection,
+                [
+                    'meter_number' => str_pad(
+                        (string) $i,
+                        10,
+                        '0',
+                        STR_PAD_LEFT
+                    ),
+                ]
+            );
+
+        }
+
+        $response = $this->actingAs($admin)
+            ->get('/__testing/concessionaires');
+
+        $response->assertOk();
+
+        $results = $response->viewData('concessionaires');
+
+        $this->assertSame(12, $results->total());
+        $this->assertSame(10, $results->perPage());
+        $this->assertCount(10, $results->items());
+
+        // Verify the second page.
+        $secondPage = $this->actingAs($admin)
+            ->get('/__testing/concessionaires?page=2');
+
+        $secondPage->assertOk();
+
+        $secondPageResults = $secondPage->viewData('concessionaires');
+
+        $this->assertCount(2, $secondPageResults->items());
+    }
+
+    public function test_concessionaire_listing_handles_empty_search_results(): void
+    {
+        [$admin] = $this->createDependencies();
+
+        $response = $this->actingAs($admin)
+            ->get(
+                '/__testing/concessionaires?search=NONEXISTENTCUSTOMER'
+            );
+
+        $response->assertOk()
+            ->assertViewIs('concessionaires.index');
+
+        $results = $response->viewData('concessionaires');
+
+        $this->assertCount(0, $results);
+        $this->assertSame(0, $results->total());
+    }
+
+    public function test_invalid_sort_parameters_use_safe_defaults(): void
+    {
+        [$admin, $classification, $serviceConnection] =
+            $this->createDependencies();
+
+        $this->createConcessionaire(
+            $admin,
+            $classification,
+            $serviceConnection
+        );
+
+        $response = $this->actingAs($admin)
+            ->get(
+                '/__testing/concessionaires?sort=unauthorized_column&direction=invalid'
+            );
+
+        $response->assertOk();
+
+        $this->assertSame(
+            'meter_number',
+            $response->viewData('sort')
+        );
+
+        $this->assertSame(
+            'asc',
+            $response->viewData('direction')
+        );
+    }
+
 }

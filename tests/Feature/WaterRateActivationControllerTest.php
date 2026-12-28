@@ -226,8 +226,8 @@ class WaterRateActivationControllerTest extends TestCase
             $admin,
             $classification,
             [
-                'effective_from' => '2027-01-01',
-                'effective_until' => '2027-01-10',
+                'effective_from' => '2026-12-01',
+                'effective_until' => '2027-01-01',
             ]
         );
 
