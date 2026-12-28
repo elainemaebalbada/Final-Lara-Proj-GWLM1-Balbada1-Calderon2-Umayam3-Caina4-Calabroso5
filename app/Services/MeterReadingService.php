@@ -11,8 +11,10 @@ use App\Models\ConnectionStatusHistory;
 use App\Models\MeterReading;
 use App\Models\ServiceConnection;
 use App\Models\User;
+use App\Support\BillingPeriod;
 use App\Support\WaterOperationsAccess;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -22,6 +24,60 @@ class MeterReadingService
     public function __construct(
         private readonly AuditService $auditService
     ) {
+    }
+
+    /**
+     * Retrieve candidates for the billing preview.
+     *
+     * This is not final bill authorization: the billing service must recheck
+     * readings, history, coverage and duplicate billing under connection locks.
+     *
+     * @return Collection<int, MeterReading>
+     */
+    public function getBillableReadings(
+        string $billingPeriod,
+        User $actor,
+        ?int $serviceConnectionId = null
+    ): Collection {
+        abort_unless(
+            $actor->exists && $actor->isActive() && ! $actor->requiresPasswordChange()
+            && ($actor->isAdmin() || $actor->isTreasurer()),
+            403
+        );
+
+        if (! BillingPeriod::isValidDate($billingPeriod)
+            || ! str_ends_with($billingPeriod, '-01')
+            || $billingPeriod > now('Asia/Manila')->startOfMonth()->toDateString()) {
+            throw ValidationException::withMessages([
+                'billing_period' => 'Select a valid, non-future billing month.',
+            ]);
+        }
+
+        $types = array_map(
+            static fn (ReadingType $type): string => $type->value,
+            array_filter(ReadingType::cases(), static fn (ReadingType $type): bool => $type->isBillable())
+        );
+
+        return MeterReading::query()
+            ->with(['concessionaire.serviceConnection', 'previousReading'])
+            ->whereDate('billing_period', $billingPeriod)
+            ->whereDate('reading_date', '<=', now('Asia/Manila')->toDateString())
+            ->where('status', ReadingStatus::SUBMITTED->value)
+            ->where('is_abnormal', false)
+            ->whereIn('reading_type', $types)
+            ->whereNotNull('previous_reading')
+            ->whereNotNull('consumption')
+            ->where('consumption', '>=', 0)
+            ->whereColumn('current_reading', '>=', 'previous_reading')
+            ->whereHas('concessionaire', function ($query) use ($serviceConnectionId) {
+                if ($serviceConnectionId !== null) {
+                    $query->where('service_connection_id', $serviceConnectionId);
+                }
+            })
+            ->orderBy('meter_number')
+            ->orderBy('reading_date')
+            ->orderBy('id')
+            ->get();
     }
 
     /**
@@ -105,21 +161,13 @@ class MeterReadingService
             $actor,
             $ipAddress
         ) {
-            $meter = Concessionaire::query()
-                ->whereKey($meterNumber)
-                ->lockForUpdate()
-                ->firstOrFail();
+            [$meter, $connection] = $this->lockMeterAndConnection($meterNumber);
 
             if ($meter->status !== MeterStatus::ACTIVE) {
                 throw ValidationException::withMessages([
                     'meter_number' => 'Only active meters can receive regular readings.',
                 ]);
             }
-
-            $connection = ServiceConnection::query()
-                ->whereKey($meter->service_connection_id)
-                ->lockForUpdate()
-                ->firstOrFail();
 
             if ($connection->status !== ConnectionStatus::ACTIVE) {
                 throw ValidationException::withMessages([
@@ -385,21 +433,13 @@ class MeterReadingService
             $actor,
             $ipAddress
         ) {
-            $meter = Concessionaire::query()
-                ->whereKey($meterNumber)
-                ->lockForUpdate()
-                ->firstOrFail();
+            [$meter, $connection] = $this->lockMeterAndConnection($meterNumber);
 
             if ($meter->status !== MeterStatus::ACTIVE) {
                 throw ValidationException::withMessages([
                     'meter_number' => 'Only active meters can receive an initial baseline.',
                 ]);
             }
-
-            $connection = ServiceConnection::query()
-                ->whereKey($meter->service_connection_id)
-                ->lockForUpdate()
-                ->firstOrFail();
 
             if ($connection->status !== ConnectionStatus::ACTIVE) {
                 throw ValidationException::withMessages([
@@ -537,17 +577,7 @@ class MeterReadingService
             $actor,
             $ipAddress
         ) {
-            // Lock meter first.
-            $meter = Concessionaire::query()
-                ->whereKey($meterNumber)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            // Then lock service connection.
-            $connection = ServiceConnection::query()
-                ->whereKey($meter->service_connection_id)
-                ->lockForUpdate()
-                ->firstOrFail();
+            [$meter, $connection] = $this->lockMeterAndConnection($meterNumber);
 
             if (
                 $meter->status !== MeterStatus::DISCONNECTED
@@ -721,10 +751,7 @@ class MeterReadingService
             $reason,
             $ipAddress
         ) {
-            $reading = MeterReading::query()
-                ->whereKey($meterReading->id)
-                ->lockForUpdate()
-                ->firstOrFail();
+            [$reading, $meter, $connection] = $this->lockReadingContext($meterReading);
 
             if (
                 $reading->reading_type !== ReadingType::RECONNECTION
@@ -758,16 +785,6 @@ class MeterReadingService
                     'previous_reading_id' => 'The original disconnection final reading is no longer valid.',
                 ]);
             }
-
-            $meter = Concessionaire::query()
-                ->whereKey($reading->meter_number)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            $connection = ServiceConnection::query()
-                ->whereKey($meter->service_connection_id)
-                ->lockForUpdate()
-                ->firstOrFail();
 
             if (
                 $meter->status !== MeterStatus::DISCONNECTED
@@ -877,15 +894,7 @@ class MeterReadingService
             $actor,
             $ipAddress
         ) {
-            $reading = MeterReading::query()
-                ->whereKey($meterReading->id)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            Concessionaire::query()
-                ->whereKey($reading->meter_number)
-                ->lockForUpdate()
-                ->firstOrFail();
+            [$reading] = $this->lockReadingContext($meterReading);
 
             if ($reading->status !== ReadingStatus::DRAFT) {
                 throw ValidationException::withMessages([
@@ -954,10 +963,7 @@ class MeterReadingService
             $reason,
             $ipAddress
         ) {
-            $reading = MeterReading::query()
-                ->whereKey($meterReading->id)
-                ->lockForUpdate()
-                ->firstOrFail();
+            [$reading] = $this->lockReadingContext($meterReading);
 
             if (
                 $reading->status !== ReadingStatus::FLAGGED
@@ -997,6 +1003,44 @@ class MeterReadingService
 
             return $reading->fresh();
         }, 3);
+    }
+
+    /**
+     * Serialize water and financial writes using the shared connection first.
+     * Meter identity and connection assignment are stable; recheck after locks.
+     * @return array{Concessionaire, ServiceConnection}
+     */
+    private function lockMeterAndConnection(string $meterNumber): array
+    {
+        $identity = Concessionaire::query()->findOrFail($meterNumber);
+        $connection = ServiceConnection::query()
+            ->lockForUpdate()
+            ->findOrFail($identity->service_connection_id);
+        $meter = Concessionaire::query()->lockForUpdate()->findOrFail($meterNumber);
+
+        if ((int) $meter->service_connection_id !== (int) $connection->id) {
+            throw ValidationException::withMessages([
+                'meter_number' => 'Meter connection changed. Retry the operation.',
+            ]);
+        }
+
+        return [$meter, $connection];
+    }
+
+    /** @return array{MeterReading, Concessionaire, ServiceConnection} */
+    private function lockReadingContext(MeterReading $input): array
+    {
+        $identity = MeterReading::query()->findOrFail($input->id);
+        [$meter, $connection] = $this->lockMeterAndConnection($identity->meter_number);
+        $reading = MeterReading::query()->lockForUpdate()->findOrFail($input->id);
+
+        if ($reading->meter_number !== $meter->meter_number) {
+            throw ValidationException::withMessages([
+                'meter_number' => 'Reading meter changed. Retry the operation.',
+            ]);
+        }
+
+        return [$reading, $meter, $connection];
     }
 
     /**
