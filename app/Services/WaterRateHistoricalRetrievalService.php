@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\WaterRate;
 use Carbon\CarbonImmutable;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 class WaterRateHistoricalRetrievalService
@@ -42,7 +43,7 @@ class WaterRateHistoricalRetrievalService
             );
         }
 
-        return WaterRate::query()
+        $matches = WaterRate::query()
             ->with('tiers')
             ->where('classification_id', $classificationId)
             ->whereIn('status', [
@@ -60,6 +61,39 @@ class WaterRateHistoricalRetrievalService
             })
             ->orderByDesc('effective_from')
             ->orderByDesc('version')
-            ->first();
+            ->limit(2)
+            ->get();
+
+        if ($matches->count() > 1) {
+            throw ValidationException::withMessages([
+                'water_rate_id' => 'More than one effective tariff matches this billing date. Review tariff history before billing.',
+            ]);
+        }
+
+        return $matches->first();
+    }
+
+    /**
+     * Billing may never silently continue without a unique applicable tariff.
+     */
+    public function resolveForBillingPeriod(
+        int $classificationId,
+        string $billingPeriod
+    ): WaterRate {
+        if (! str_ends_with($billingPeriod, '-01')) {
+            throw ValidationException::withMessages([
+                'billing_period' => 'The billing period must begin on the first day of the month.',
+            ]);
+        }
+
+        $rate = $this->findApplicable($classificationId, $billingPeriod);
+
+        if ($rate === null) {
+            throw ValidationException::withMessages([
+                'water_rate_id' => 'No effective tariff exists for the classification and billing period.',
+            ]);
+        }
+
+        return $rate;
     }
 }
