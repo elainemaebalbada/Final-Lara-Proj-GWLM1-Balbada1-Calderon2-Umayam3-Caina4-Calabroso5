@@ -30,12 +30,22 @@
         </div>
 
         {{-- Search and filters --}}
+        {{-- Request history --}}
         <section class="aq-card overflow-hidden">
-            <div class="border-b border-slate-200 px-4 py-3 sm:px-5">
-                <h2 class="text-base font-semibold text-slate-900">Search and Filters</h2>
-                <p class="mt-1 text-xs text-slate-500">
-                    Find requests by number, employee, record, status, or date.
-                </p>
+            <div class="flex flex-col gap-1 border-b border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                <div>
+                    <h2 class="text-base font-semibold text-slate-900">
+                        Request History
+                    </h2>
+                    <p class="mt-1 text-xs text-slate-500">
+                        Showing {{ $requests->firstItem() ?? 0 }}–{{ $requests->lastItem() ?? 0 }}
+                        of {{ number_format($requests->total()) }} requests
+                    </p>
+                </div>
+
+                <span class="text-[11px] text-slate-500">
+                    Newest requests first
+                </span>
             </div>
 
             <x-compact-filters>
@@ -121,25 +131,6 @@
                     </div>
                 </form>
             </x-compact-filters>
-        </section>
-
-        {{-- Request history --}}
-        <section class="aq-card overflow-hidden">
-            <div class="flex flex-col gap-1 border-b border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-                <div>
-                    <h2 class="text-base font-semibold text-slate-900">
-                        Request History
-                    </h2>
-                    <p class="mt-1 text-xs text-slate-500">
-                        Showing {{ $requests->firstItem() ?? 0 }}–{{ $requests->lastItem() ?? 0 }}
-                        of {{ number_format($requests->total()) }} requests
-                    </p>
-                </div>
-
-                <span class="text-[11px] text-slate-500">
-                    Newest requests first
-                </span>
-            </div>
 
             @if ($requests->isEmpty())
                 <div class="px-5 py-12 text-center">

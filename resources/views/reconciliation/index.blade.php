@@ -234,17 +234,30 @@
         @else
 
             {{-- Compact search and filters --}}
+            {{-- Verification queue or remittance history --}}
             <section class="aq-card overflow-hidden">
 
-                <div class="border-b border-slate-200 px-4 py-3 sm:px-5">
+                <div class="flex flex-wrap items-center justify-between
+                            gap-2 border-b border-slate-200
+                            px-4 py-3 sm:px-5">
 
-                    <h2 class="text-base font-semibold text-slate-900">
-                        Search and Filters
-                    </h2>
+                    <div>
+                        <h2 class="text-base font-semibold text-slate-900">
+                            {{ $activeTab === 'verification'
+                                ? 'Verification Queue'
+                                : 'Remittance History' }}
+                        </h2>
 
-                    <p class="mt-1 text-xs text-slate-500">
-                        Find remittances by number, status, or collection date.
-                    </p>
+                        <p class="mt-1 text-xs text-slate-500">
+                            Report data unavailable
+                        </p>
+                    </div>
+
+                    <span class="text-[11px] text-slate-500">
+                        {{ $isCollector
+                            ? 'Your remittance records'
+                            : 'All remittance records' }}
+                    </span>
 
                 </div>
 
@@ -317,35 +330,6 @@
                     </fieldset>
 
                 </x-compact-filters>
-
-            </section>
-
-            {{-- Verification queue or remittance history --}}
-            <section class="aq-card overflow-hidden">
-
-                <div class="flex flex-wrap items-center justify-between
-                            gap-2 border-b border-slate-200
-                            px-4 py-3 sm:px-5">
-
-                    <div>
-                        <h2 class="text-base font-semibold text-slate-900">
-                            {{ $activeTab === 'verification'
-                                ? 'Verification Queue'
-                                : 'Remittance History' }}
-                        </h2>
-
-                        <p class="mt-1 text-xs text-slate-500">
-                            Report data unavailable
-                        </p>
-                    </div>
-
-                    <span class="text-[11px] text-slate-500">
-                        {{ $isCollector
-                            ? 'Your remittance records'
-                            : 'All remittance records' }}
-                    </span>
-
-                </div>
 
                 <div class="overflow-x-auto">
 

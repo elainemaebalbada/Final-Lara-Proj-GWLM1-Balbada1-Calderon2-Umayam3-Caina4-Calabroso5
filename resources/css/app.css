@@ -883,3 +883,133 @@ table.aq-workspace-table > thead > tr > th.text-center {
 }
 
 /* AQUORA EMPLOYEE SECTION HEADERS END */
+
+
+/* AQUORA GRIDLESS TABLES START */
+
+@media screen {
+
+    /* Mint-teal column headings */
+
+    #main-content table:is(
+        .aq-table,
+        .aq-workspace-table,
+        .aq-record-table,
+        .aq-comparison
+    ) > thead,
+
+    #main-content table:is(
+        .aq-table,
+        .aq-workspace-table,
+        .aq-record-table,
+        .aq-comparison
+    ) > thead > tr,
+
+    #main-content table:is(
+        .aq-table,
+        .aq-workspace-table,
+        .aq-record-table,
+        .aq-comparison
+    ) > thead > tr > th {
+        background-color: #e2eee8;
+    }
+
+    #main-content table:is(
+        .aq-table,
+        .aq-workspace-table,
+        .aq-record-table,
+        .aq-comparison
+    ) > thead > tr > th {
+        color: #134e4a;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.025em;
+        text-transform: uppercase;
+        text-align: left;
+        vertical-align: middle;
+        border: 0;
+        border-bottom: 1px solid #cadfd5;
+    }
+
+    /* Standard records tables */
+
+    #main-content table:is(
+        .aq-table,
+        .aq-workspace-table,
+        .aq-record-table
+    ):not(.aq-list, .aq-comparison),
+
+    #main-content table:is(
+        .aq-table,
+        .aq-workspace-table,
+        .aq-record-table
+    ):not(.aq-list, .aq-comparison) > tbody,
+
+    #main-content table:is(
+        .aq-table,
+        .aq-workspace-table,
+        .aq-record-table
+    ):not(.aq-list, .aq-comparison) > tbody > tr,
+
+    #main-content table:is(
+        .aq-table,
+        .aq-workspace-table,
+        .aq-record-table
+    ):not(.aq-list, .aq-comparison) > tbody > tr > :is(th, td) {
+        border: 0;
+    }
+
+    /* Subtle alternating backgrounds */
+
+    #main-content table:is(
+        .aq-table,
+        .aq-workspace-table,
+        .aq-record-table
+    ):not(.aq-list, .aq-comparison) > tbody > tr:nth-child(even) {
+        background-color: #f5faf8;
+    }
+
+    #main-content table:is(
+        .aq-table,
+        .aq-workspace-table,
+        .aq-record-table
+    ):not(.aq-list, .aq-comparison) > tbody > tr:hover {
+        background-color: #edf7f3;
+    }
+
+    /* Responsive record tables:
+       Apply the gridless layout only in desktop table mode. */
+
+    @container (min-width: 1050px) {
+
+        #main-content table.aq-list,
+        #main-content table.aq-list > tbody,
+        #main-content table.aq-list > tbody > tr,
+        #main-content table.aq-list > tbody > tr > :is(th, td) {
+            border: 0;
+        }
+
+        #main-content table.aq-list > tbody > tr:nth-child(even) {
+            background-color: #f5faf8;
+        }
+
+        #main-content table.aq-list > tbody > tr:hover {
+            background-color: #edf7f3;
+        }
+    }
+
+    /* Comparison tables:
+       Preserve the original/requested value styling. */
+
+    @container (min-width: 600px) {
+
+        #main-content table.aq-comparison,
+        #main-content table.aq-comparison > tbody,
+        #main-content table.aq-comparison > tbody > tr,
+        #main-content table.aq-comparison > tbody > tr > :is(th, td) {
+            border: 0;
+        }
+    }
+}
+
+/* AQUORA GRIDLESS TABLES END */

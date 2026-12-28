@@ -163,163 +163,32 @@
 
         </div>
 
-        {{-- Search and filters --}}
-        <section class="aq-card overflow-hidden">
+        @php
+            $sharedReportFilters = count($report['tables']) !== 1;
+        @endphp
 
-            <div class="border-b border-slate-200
-                        px-4 py-3 sm:px-5">
+        {{-- Shared filters for reports with multiple tables --}}
+        @if ($sharedReportFilters)
 
-                <h2 class="text-base font-semibold text-slate-900">
-                    Search and Filters
-                </h2>
+            <section class="aq-card overflow-hidden">
 
-                <p class="mt-1 text-xs text-slate-500">
-                    Filter reports by period and applicable records.
-                </p>
+                <div class="border-b border-slate-200 px-4 py-3 sm:px-5">
 
-            </div>
+                    <h2 class="text-base font-semibold text-slate-900">
+                        Search and Filters
+                    </h2>
 
-            <x-compact-filters>
+                    <p class="mt-1 text-xs text-slate-500">
+                        Filters apply to all tables in this report.
+                    </p>
 
-                <fieldset disabled
-                          class="aq-filters min-w-0
-                          {{ $activeTab === 'collections'
-                              ? 'aq-filters--reports-collections'
-                              : ($activeTab === 'reconciliation'
-                                  ? 'aq-filters--reports-reconciliation'
-                                  : 'aq-filters--reports-cutoff') }}">
+                </div>
 
-                    @if (in_array(
-                        $activeTab,
-                        ['collections', 'reconciliation'],
-                        true
-                    ))
+                @include('reports.partials.filters')
 
-                        <div>
+            </section>
 
-                            <label for="date_from" class="aq-label">
-                                From
-                            </label>
-
-                            <input id="date_from"
-                                   type="date"
-                                   class="aq-input w-full
-                                          disabled:bg-slate-50">
-
-                        </div>
-
-                        <div>
-
-                            <label for="date_to" class="aq-label">
-                                Through
-                            </label>
-
-                            <input id="date_to"
-                                   type="date"
-                                   class="aq-input w-full
-                                          disabled:bg-slate-50">
-
-                        </div>
-
-                        <div>
-
-                            <label for="collector" class="aq-label">
-                                Collector
-                            </label>
-
-                            <select id="collector"
-                                    class="aq-input w-full
-                                           disabled:bg-slate-50">
-
-                                <option>
-                                    {{ $collectorOnly
-                                        ? 'My collections'
-                                        : 'All collectors' }}
-                                </option>
-
-                            </select>
-
-                        </div>
-
-                        <div>
-
-                            <label for="channel" class="aq-label">
-                                Payment Channel
-                            </label>
-
-                            <select id="channel"
-                                    class="aq-input w-full
-                                           disabled:bg-slate-50">
-
-                                <option>All channels</option>
-                                <option>Cash</option>
-                                <option>E-wallet</option>
-                                <option>Bank transfer</option>
-
-                            </select>
-
-                        </div>
-
-                        @if ($activeTab === 'collections')
-
-                            <div>
-
-                                <label for="group_by"
-                                       class="aq-label">
-                                    Group By
-                                </label>
-
-                                <select id="group_by"
-                                        class="aq-input w-full
-                                               disabled:bg-slate-50">
-
-                                    <option>Day</option>
-                                    <option>Month</option>
-                                    <option>Year</option>
-
-                                </select>
-
-                            </div>
-
-                        @endif
-
-                    @else
-
-                        <div>
-
-                            <label for="cutoff_date"
-                                   class="aq-label">
-                                As Of Date
-                            </label>
-
-                            <input id="cutoff_date"
-                                   type="date"
-                                   class="aq-input w-full
-                                          disabled:bg-slate-50">
-
-                        </div>
-
-                    @endif
-
-                    <div class="aq-filter-actions">
-
-                        <button type="button"
-                                class="aq-button-primary">
-                            Apply Filters
-                        </button>
-
-                        <button type="button"
-                                class="aq-button-secondary">
-                            Reset
-                        </button>
-
-                    </div>
-
-                </fieldset>
-
-            </x-compact-filters>
-
-        </section>
+        @endif
 
         {{-- Report records --}}
         @foreach ($report['tables'] as $title => $columns)
@@ -351,6 +220,11 @@
                     </span>
 
                 </div>
+
+                {{-- Integrated filters for a single-table report --}}
+                @unless ($sharedReportFilters)
+                    @include('reports.partials.filters')
+                @endunless
 
                 {{-- Table --}}
                 <div class="aq-report-table w-full

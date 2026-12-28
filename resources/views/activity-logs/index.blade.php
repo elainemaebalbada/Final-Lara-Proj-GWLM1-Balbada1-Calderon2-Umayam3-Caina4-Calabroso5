@@ -24,11 +24,15 @@
         </div>
 
         <section class="aq-card overflow-hidden">
-            <div class="border-b border-slate-100 px-4 py-3 sm:px-5">
-                <h2 class="text-base font-semibold text-slate-900">Search and Filters</h2>
-                <p class="mt-1 text-xs text-slate-500">
-                    Narrow the activity history by employee, action, record type, role, or date.
-                </p>
+            <div class="flex flex-col gap-1 border-b border-slate-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                <div>
+                    <h2 class="text-base font-semibold text-slate-900">Activity History</h2>
+                    <p class="mt-1 text-xs text-slate-500">
+                        Showing {{ $activities->firstItem() ?? 0 }}–{{ $activities->lastItem() ?? 0 }}
+                        of {{ number_format($activities->total()) }} records
+                    </p>
+                </div>
+                <span class="text-[11px] text-slate-500">Newest activities first</span>
             </div>
 
             <x-compact-filters>
@@ -95,19 +99,6 @@
                     </div>
                 </form>
             </x-compact-filters>
-        </section>
-
-        <section class="aq-card overflow-hidden">
-            <div class="flex flex-col gap-1 border-b border-slate-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-                <div>
-                    <h2 class="text-base font-semibold text-slate-900">Activity History</h2>
-                    <p class="mt-1 text-xs text-slate-500">
-                        Showing {{ $activities->firstItem() ?? 0 }}–{{ $activities->lastItem() ?? 0 }}
-                        of {{ number_format($activities->total()) }} records
-                    </p>
-                </div>
-                <span class="text-[11px] text-slate-500">Newest activities first</span>
-            </div>
 
             @if ($activities->isEmpty())
                 <div class="px-5 py-12 text-center">

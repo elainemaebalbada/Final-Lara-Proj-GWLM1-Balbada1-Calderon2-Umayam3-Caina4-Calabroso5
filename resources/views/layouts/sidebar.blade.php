@@ -4,7 +4,7 @@
     $isAdmin = $employee->isAdmin();
     $isCollector = $employee->isCollector();
     $isTreasurer = $employee->isTreasurer();
-    $isReader = $employee->isMeterReader();
+    $canReadWaterOperations = \App\Support\WaterOperationsAccess::allows($employee, 'read');
 
     $navigation = [
         [
@@ -17,7 +17,10 @@
             'heading' => 'Water Services',
             'items' => [
                 ['Concessionaires', 'concessionaires.index', 'concessionaires.*', true, 'users'],
-                ['Meter Readings', 'meter-readings.index', 'meter-readings.*', $isAdmin || $isTreasurer || $isReader, 'gauge'],
+                ['Service Connections', 'service-connections.index', 'service-connections.*', true, 'connection'],
+                ['Meter Readings', 'meter-readings.index', 'meter-readings.*', $canReadWaterOperations, 'gauge'],
+                ['Meter Issues', 'meter-issues.index', 'meter-issues.*', $canReadWaterOperations, 'meter-issue'],
+                ['Meter Replacements', 'meter-replacements.index', 'meter-replacements.*', $canReadWaterOperations, 'meter-replacement'],
                 ['Classifications', 'classifications.index', 'classifications.*', true, 'layers'],
                 ['Water Tariffs', 'water-rates.index', 'water-rates.*', $isAdmin || $isTreasurer, 'tariff'],
             ],
@@ -192,6 +195,20 @@
                                         @case('users')
                                             <circle cx="9" cy="8" r="3"/>
                                             <path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6M21 21v-3a6 6 0 0 0-4-5"/>
+                                            @break
+
+                                        @case('connection')
+                                            <path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2"/>
+                                            <path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/>
+                                            @break
+
+                                        @case('meter-issue')
+                                            <path d="M10.3 3.8 2.2 18a2 2 0 0 0 1.7 3h16.2a2 2 0 0 0 1.7-3L13.7 3.8a2 2 0 0 0-3.4 0Z"/>
+                                            <path d="M12 9v4M12 17h.01"/>
+                                            @break
+
+                                        @case('meter-replacement')
+                                            <path d="M4 7h16m-4-4 4 4-4 4M20 17H4m4-4-4 4 4 4"/>
                                             @break
 
                                         @case('gauge')

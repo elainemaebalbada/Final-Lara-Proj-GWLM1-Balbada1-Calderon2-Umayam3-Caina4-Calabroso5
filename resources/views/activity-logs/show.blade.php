@@ -383,7 +383,7 @@
 
                     @if ($safeValues->isNotEmpty())
 
-                        <table class="w-full table-fixed border-collapse text-xs">
+                        <table class="aq-record-table w-full table-fixed border-collapse text-xs">
                             <tbody class="divide-y divide-slate-100">
 
                                 @foreach ($safeValues as $key => $value)
