@@ -8,6 +8,7 @@ use App\Models\Concessionaire;
 use App\Models\ConcessionaireClassification;
 use App\Models\ServiceConnection;
 use App\Services\AuditService;
+use App\Services\ClassificationHistoryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -16,7 +17,8 @@ use Illuminate\Validation\ValidationException;
 class ConcessionaireController extends Controller
 {
     public function __construct(
-        private readonly AuditService $auditService
+        private readonly AuditService $auditService,
+        private readonly ClassificationHistoryService $classificationHistoryService
     ) {}
 
     public function create(Request $request)
@@ -382,6 +384,9 @@ class ConcessionaireController extends Controller
                 'registered_at' => now(),
             ]);
 
+            $assignment = $this->classificationHistoryService
+                ->recordInitialAssignment($concessionaire, $actor);
+
             $this->auditService->record(
                 $actor,
                 'CREATE',
@@ -393,6 +398,7 @@ class ConcessionaireController extends Controller
                     'meter_number' => $concessionaire->meter_number,
                     'service_connection_id' => $concessionaire->service_connection_id,
                     'classification_id' => $concessionaire->classification_id,
+                    'classification_history_id' => $assignment->id,
                     'first_name' => $concessionaire->first_name,
                     'last_name' => $concessionaire->last_name,
                     'initial_reading' => $concessionaire->initial_reading,
