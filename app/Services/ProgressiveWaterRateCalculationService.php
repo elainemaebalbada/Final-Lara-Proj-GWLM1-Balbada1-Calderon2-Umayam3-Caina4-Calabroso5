@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use InvalidArgumentException;
 
 class ProgressiveWaterRateCalculationService
@@ -12,229 +14,110 @@ class ProgressiveWaterRateCalculationService
 
     private const CALCULATION_SCALE = 7;
 
-    private const ROUNDING_DIVISOR = 100000;
-
     public function __construct(
         private readonly WaterRateTierValidationService $tierValidator
     ) {}
 
+    /**
+     * Charge only the interval [previouslyConsumed, previouslyConsumed + consumption).
+     *
+     * Defaults preserve the existing single-period calculation. For approved
+     * catch-up billing, widen bounded tiers by the number of eligible periods.
+     * For approved continuous ownership segments, supply prior tier consumption.
+     * The caller establishes eligibility, identical applicable tariffs and
+     * classifications, and absence of overlapping bill coverage.
+     */
     public function calculate(
         string|int|float $consumption,
-        array $tiers
+        array $tiers,
+        int $eligiblePeriods = 1,
+        string|int $previouslyConsumed = '0'
     ): array {
-        $consumptionScaled = $this->toScaledInteger(
-            $consumption,
-            self::CONSUMPTION_SCALE,
-            'Consumption'
-        );
-
-        if ($consumptionScaled < 0) {
-            throw new InvalidArgumentException(
-                'Consumption cannot be negative.'
-            );
+        if ($eligiblePeriods < 1) {
+            throw new InvalidArgumentException('At least one eligible billing period is required.');
         }
+
+        $quantity = $this->decimal($consumption, self::CONSUMPTION_SCALE, 'Consumption');
+        $start = $this->decimal($previouslyConsumed, self::CONSUMPTION_SCALE, 'Previously consumed quantity');
+        $end = $start->plus($quantity);
 
         $tiers = $this->tierValidator->validate($tiers);
 
-        $totalScaled = 0;
-        $remainingConsumption = $consumptionScaled;
+        $total = BigDecimal::zero()->toScale(self::CALCULATION_SCALE);
+        $covered = BigDecimal::zero()->toScale(self::CONSUMPTION_SCALE);
         $breakdown = [];
 
         foreach ($tiers as $tier) {
-            if ($remainingConsumption === 0) {
-                break;
-            }
-
-            $lowerBound = $this->toScaledInteger(
-                $tier['lower_bound'],
-                self::CONSUMPTION_SCALE,
-                'Tier lower bound'
-            );
-
-            $upperBound = $tier['upper_bound'] === null
+            $lower = $this->decimal($tier['lower_bound'], self::CONSUMPTION_SCALE, 'Tier lower bound')
+                ->multipliedBy($eligiblePeriods)->toScale(self::CONSUMPTION_SCALE);
+            $upper = $tier['upper_bound'] === null
                 ? null
-                : $this->toScaledInteger(
-                    $tier['upper_bound'],
-                    self::CONSUMPTION_SCALE,
-                    'Tier upper bound'
-                );
+                : $this->decimal($tier['upper_bound'], self::CONSUMPTION_SCALE, 'Tier upper bound')
+                    ->multipliedBy($eligiblePeriods)->toScale(self::CONSUMPTION_SCALE);
+            $rate = $this->decimal($tier['rate_per_m3'], self::RATE_SCALE, 'Rate per cubic meter');
 
-            $rate = $this->toScaledInteger(
-                $tier['rate_per_m3'],
-                self::RATE_SCALE,
-                'Rate per cubic meter'
-            );
+            $segmentStart = $start->compareTo($lower) >= 0 ? $start : $lower;
+            $segmentEnd = $upper === null || $end->compareTo($upper) <= 0 ? $end : $upper;
 
-            $tierCapacity = $upperBound === null
-                ? $remainingConsumption
-                : $upperBound - $lowerBound;
-
-            $quantity = min(
-                $remainingConsumption,
-                $tierCapacity
-            );
-
-            // Do not include tiers with zero consumption.
-            if ($quantity === 0) {
+            if ($segmentEnd->compareTo($segmentStart) <= 0) {
                 continue;
             }
 
-            $chargeScaled = $this->multiplySafely(
-                $quantity,
-                $rate
-            );
-
-            $totalScaled = $this->addSafely(
-                $totalScaled,
-                $chargeScaled
-            );
+            $tierQuantity = $segmentEnd->minus($segmentStart)->toScale(self::CONSUMPTION_SCALE);
+            $charge = $tierQuantity->multipliedBy($rate)->toScale(self::CALCULATION_SCALE);
+            $covered = $covered->plus($tierQuantity);
+            $total = $total->plus($charge);
 
             $breakdown[] = [
                 'tier_order' => (int) $tier['tier_order'],
-                'lower_bound' => $this->formatScaled(
-                    $lowerBound,
-                    self::CONSUMPTION_SCALE
-                ),
-                'upper_bound' => $upperBound === null
-                    ? null
-                    : $this->formatScaled(
-                        $upperBound,
-                        self::CONSUMPTION_SCALE
-                    ),
-                'quantity' => $this->formatScaled(
-                    $quantity,
-                    self::CONSUMPTION_SCALE
-                ),
-                'rate_per_m3' => $this->formatScaled(
-                    $rate,
-                    self::RATE_SCALE
-                ),
-                'charge' => $this->formatScaled(
-                    $chargeScaled,
-                    self::CALCULATION_SCALE
-                ),
+                'lower_bound' => (string) $lower,
+                'upper_bound' => $upper === null ? null : (string) $upper,
+                'quantity' => (string) $tierQuantity,
+                'rate_per_m3' => (string) $rate,
+                'charge' => (string) $charge,
             ];
-
-            $remainingConsumption -= $quantity;
         }
 
-        if ($remainingConsumption > 0) {
-            throw new InvalidArgumentException(
-                'The supplied tiers do not cover the consumption.'
-            );
+        if ($covered->compareTo($quantity) !== 0) {
+            throw new InvalidArgumentException('The supplied tiers do not cover the consumption.');
+        }
+
+        // Sum at seven decimal places before rounding the charge for this bill.
+        $rounded = $total->toScale(2, RoundingMode::HALF_UP);
+
+        // Match the approved NUMERIC(14,2) issued bill total. Never silently
+        // truncate a calculation that the financial persistence layer cannot hold.
+        if ($rounded->compareTo('999999999999.99') > 0) {
+            throw new InvalidArgumentException('The tariff calculation exceeds the supported bill amount.');
         }
 
         return [
-            'consumption' => $this->formatScaled(
-                $consumptionScaled,
-                self::CONSUMPTION_SCALE
-            ),
+            'consumption' => (string) $quantity,
             'breakdown' => $breakdown,
-            'total_before_rounding' => $this->formatScaled(
-                $totalScaled,
-                self::CALCULATION_SCALE
-            ),
-            'total' => $this->roundToMoney($totalScaled),
+            'total_before_rounding' => (string) $total,
+            'total' => (string) $rounded,
+            'rounding_adjustment' => (string) $rounded->minus($total)->toScale(self::CALCULATION_SCALE),
+            'eligible_periods' => $eligiblePeriods,
+            'previously_consumed' => (string) $start,
         ];
     }
 
-    private function toScaledInteger(
-        string|int|float $value,
-        int $scale,
-        string $field
-    ): int {
+    private function decimal(string|int|float $value, int $scale, string $field): BigDecimal
+    {
+        // Accept the existing integer/float callers for compatibility, but
+        // authoritative billing inputs must be supplied as decimal strings.
         $value = trim((string) $value);
 
-        if (! preg_match('/^\d+(?:\.\d+)?$/', $value)) {
-            throw new InvalidArgumentException(
-                $field.' must be a valid non-negative decimal.'
-            );
+        if (! preg_match('/^\d+(?:\.\d+)?$/D', $value)) {
+            throw new InvalidArgumentException($field.' must be a valid non-negative decimal.');
         }
 
-        [$whole, $fraction] = array_pad(
-            explode('.', $value, 2),
-            2,
-            ''
-        );
+        $fraction = explode('.', $value, 2)[1] ?? '';
 
         if (strlen($fraction) > $scale) {
-            throw new InvalidArgumentException(
-                $field.' exceeds its allowed decimal precision.'
-            );
+            throw new InvalidArgumentException($field.' exceeds its allowed decimal precision.');
         }
 
-        $fraction = str_pad($fraction, $scale, '0');
-
-        $factor = 10 ** $scale;
-
-        if ((int) $whole > intdiv(PHP_INT_MAX, $factor)) {
-            throw new InvalidArgumentException(
-                $field.' exceeds the supported calculation range.'
-            );
-        }
-
-        $wholeScaled = (int) $whole * $factor;
-        $fractionScaled = (int) $fraction;
-
-        return $this->addSafely(
-            $wholeScaled,
-            $fractionScaled
-        );
-    }
-
-    private function multiplySafely(int $left, int $right): int
-    {
-        if (
-            $left !== 0
-            && $right > intdiv(PHP_INT_MAX, $left)
-        ) {
-            throw new InvalidArgumentException(
-                'The tariff calculation exceeds the supported numeric range.'
-            );
-        }
-
-        return $left * $right;
-    }
-
-    private function addSafely(int $left, int $right): int
-    {
-        if ($right > PHP_INT_MAX - $left) {
-            throw new InvalidArgumentException(
-                'The tariff total exceeds the supported numeric range.'
-            );
-        }
-
-        return $left + $right;
-    }
-
-    private function roundToMoney(int $amountScaled): string
-    {
-        $cents = intdiv(
-            $amountScaled,
-            self::ROUNDING_DIVISOR
-        );
-
-        $remainder = $amountScaled % self::ROUNDING_DIVISOR;
-
-        if ($remainder >= 50000) {
-            $cents++;
-        }
-
-        return $this->formatScaled($cents, 2);
-    }
-
-    private function formatScaled(int $value, int $scale): string
-    {
-        $factor = 10 ** $scale;
-
-        $whole = intdiv($value, $factor);
-        $fraction = $value % $factor;
-
-        return $whole.'.'.str_pad(
-            (string) $fraction,
-            $scale,
-            '0',
-            STR_PAD_LEFT
-        );
+        return BigDecimal::of($value)->toScale($scale);
     }
 }
