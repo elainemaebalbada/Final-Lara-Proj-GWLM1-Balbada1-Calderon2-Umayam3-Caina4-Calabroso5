@@ -6,6 +6,7 @@ use App\Rules\PhilippineMobileNumber;
 use App\Enums\CorrectionStatus;
 use App\Models\CorrectionRequest;
 use App\Models\User;
+use App\Services\Billing\FinancialCorrectionService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -71,6 +72,13 @@ class CorrectionService
                 ->findOrFail($requester->getKey());
 
             $this->authorizeRequester($requester);
+
+            if (in_array($correctionType, [
+                FinancialCorrectionService::ADJUSTMENT, FinancialCorrectionService::REVERSAL,
+                FinancialCorrectionService::CANCELLATION,
+            ], true) && ! ($requester->isCollector() || $requester->isTreasurer())) {
+                throw new AuthorizationException('Only authorized financial staff can request financial corrections.');
+            }
 
             if (trim($entityType) === 'users') {
                 if (trim($entityKey) !== (string) $requester->id) {
@@ -184,6 +192,13 @@ class CorrectionService
         int $correctionRequestId,
         ?string $ipAddress = null,
     ): CorrectionRequest {
+        // Financial records use connection-first locking before locking the
+        // correction request. Preserve the existing profile workflow below.
+        $candidate = CorrectionRequest::query()->findOrFail($correctionRequestId);
+        if (FinancialCorrectionService::supports($candidate)) {
+            return app(FinancialCorrectionService::class)->execute($executor, $correctionRequestId, $ipAddress);
+        }
+
         return DB::transaction(function () use (
             $executor,
             $correctionRequestId,

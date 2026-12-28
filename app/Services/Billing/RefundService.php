@@ -8,6 +8,12 @@ use InvalidArgumentException;
 
 final class RefundService
 {
+    /** Persisted entitlement; the legacy pure helpers below remain available. */
+    public function calculateEntitlement(int $paymentId, int $adjustmentId): array
+    {
+        return app(RefundWorkflowService::class)->calculateEntitlement($paymentId, $adjustmentId);
+    }
+
     /**
      * Prepare a refund record without modifying the original payment.
      */

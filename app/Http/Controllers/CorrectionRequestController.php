@@ -180,6 +180,8 @@ class CorrectionRequestController extends Controller
 
         return redirect()
             ->route('correction-requests.show', $correctionRequest)
-            ->with('success', 'Correction request executed successfully. Employee information has been updated.');
+            ->with('success', $correctionRequest->entity_type === 'users'
+                ? 'Correction request executed successfully. Employee information has been updated.'
+                : 'Correction request executed successfully.');
     }
 }
