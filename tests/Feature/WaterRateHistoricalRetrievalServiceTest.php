@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\WaterRate;
 use App\Services\WaterRateHistoricalRetrievalService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Tests\TestCase;
 
@@ -293,4 +294,36 @@ class WaterRateHistoricalRetrievalServiceTest extends TestCase
 
         $this->service->findApplicable(1, '02/15/2027');
     }
+    public function test_billing_resolution_requires_an_effective_tariff(): void
+    {
+        $admin = $this->admin();
+        $classification = $this->classification($admin);
+
+        $this->expectException(ValidationException::class);
+        $this->service->resolveForBillingPeriod($classification->id, '2027-02-01');
+    }
+
+    public function test_billing_resolution_rejects_ambiguous_effective_tariffs(): void
+    {
+        $admin = $this->admin();
+        $classification = $this->classification($admin);
+        $this->createTariff($admin, $classification, ['version' => 1]);
+        $this->createTariff($admin, $classification, ['version' => 2]);
+
+        $this->expectException(ValidationException::class);
+        $this->service->resolveForBillingPeriod($classification->id, '2027-02-01');
+    }
+
+    public function test_billing_resolution_returns_unique_tariff_with_tiers(): void
+    {
+        $admin = $this->admin();
+        $classification = $this->classification($admin);
+        $tariff = $this->createTariff($admin, $classification);
+
+        $result = $this->service->resolveForBillingPeriod($classification->id, '2027-02-01');
+
+        $this->assertSame($tariff->id, $result->id);
+        $this->assertCount(2, $result->tiers);
+    }
+
 }
