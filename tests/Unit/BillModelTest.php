@@ -20,12 +20,12 @@ class BillModelTest extends TestCase
             'ownership_version',
             'billing_period',
             'bill_type',
-            'owner_name_snapshot',
-            'service_address_snapshot',
+            'owner_snapshot',
+            'address_snapshot',
             'classification_snapshot',
             'tariff_snapshot',
             'reading_breakdown',
-            'original_presentation_snapshot',
+            'presentation_snapshot',
             'consumption',
             'unrounded_amount',
             'rounding_adjustment',
@@ -35,7 +35,10 @@ class BillModelTest extends TestCase
             'due_date',
             'generated_by',
             'issued_by',
-            'cancelled_bill_id',
+            'replaces_bill_id',
+            'cancelled_by',
+            'cancelled_at',
+            'cancellation_reason',
         ], $bill->getFillable());
     }
 
@@ -46,13 +49,19 @@ class BillModelTest extends TestCase
         $casts = $bill->getCasts();
 
         $this->assertSame('date', $casts['billing_period']);
+        $this->assertSame('array', $casts['owner_snapshot']);
+        $this->assertSame('array', $casts['address_snapshot']);
+        $this->assertSame('array', $casts['classification_snapshot']);
+        $this->assertSame('array', $casts['tariff_snapshot']);
         $this->assertSame('array', $casts['reading_breakdown']);
-        $this->assertSame('array', $casts['original_presentation_snapshot']);
+        $this->assertSame('array', $casts['presentation_snapshot']);
         $this->assertSame('decimal:3', $casts['consumption']);
         $this->assertSame('decimal:7', $casts['unrounded_amount']);
-        $this->assertSame('decimal:2', $casts['rounding_adjustment']);
+        $this->assertSame('decimal:7', $casts['rounding_adjustment']);
         $this->assertSame('decimal:2', $casts['total_amount']);
         $this->assertSame('immutable_datetime', $casts['issued_at']);
         $this->assertSame('date', $casts['due_date']);
+        $this->assertSame('immutable_datetime', $casts['cancelled_at']);
+        $this->assertSame('integer', $casts['ownership_version']);
     }
 }
