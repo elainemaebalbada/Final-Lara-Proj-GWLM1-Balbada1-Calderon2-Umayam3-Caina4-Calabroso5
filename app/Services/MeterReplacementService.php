@@ -6,6 +6,7 @@ use App\Enums\MeterStatus;
 use App\Enums\ReadingStatus;
 use App\Models\Concessionaire;
 use App\Models\MeterReading;
+use App\Models\ServiceConnection;
 use App\Models\MeterReplacement;
 use App\Models\User;
 use App\Support\WaterOperationsAccess;
@@ -104,6 +105,17 @@ class MeterReplacementService
             $actor,
             $ipAddress
         ) {
+            // Acquire connection locks in stable order before either meter.
+            $connectionIds = Concessionaire::query()
+                ->whereIn('meter_number', [$oldMeterNumber, $newMeterNumber])
+                ->distinct()
+                ->pluck('service_connection_id');
+            ServiceConnection::query()
+                ->whereIn('id', $connectionIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
             // Lock both meters to prevent concurrent replacements.
             $meters = Concessionaire::query()
                 ->whereIn('meter_number', [
