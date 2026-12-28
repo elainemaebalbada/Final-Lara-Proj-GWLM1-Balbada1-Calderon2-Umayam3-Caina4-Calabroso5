@@ -39,7 +39,7 @@
         };
     @endphp
 
-    <div class="mx-auto max-w-7xl space-y-4">
+    <div class="w-full max-w-none space-y-4">
 
         {{-- Page heading --}}
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -54,93 +54,172 @@
 
             <a href="{{ route('correction-requests.index') }}"
                class="aq-button-secondary inline-flex items-center justify-center gap-2 min-h-[42px]">
-                <span aria-hidden="true">&larr;</span>
+                <svg
+                    class="h-4 w-4"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    aria-hidden="true"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        d="m15 18-6-6 6-6"
+                    />
+                </svg>
                 Back to Correction Requests
             </a>
         </div>
 
         {{-- Request overview --}}
         <section class="aq-card overflow-hidden">
-            <div class="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-start sm:justify-between sm:px-5">
-                <div>
-                    <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                        Correction Request
-                    </p>
 
-                    <h2 class="mt-1 text-base font-bold text-slate-900">
+            <div class="border-b border-slate-100 px-4 py-3">
+
+                <div class="flex flex-wrap items-center justify-between gap-2">
+
+                    <h2 class="break-words text-base font-semibold text-slate-900">
                         {{ $correctionRequest->number }}
                     </h2>
 
-                    <p class="mt-1 text-xs text-slate-500">
-                        {{ str_replace('_', ' ', $correctionRequest->correction_type) }}
-                    </p>
+                    <x-status-badge
+                        :status="$status"
+                        :label="$status->label()"
+                    />
+
                 </div>
 
-                <x-status-badge :status="$status" :label="$status->label()" />
-            </div>
-
-            <div class="grid grid-cols-1 gap-5 p-4 sm:grid-cols-2 sm:p-5">
-                <div>
-                    <p class="text-xs text-slate-500">Request Number</p>
-                    <p class="mt-1 text-sm font-semibold text-slate-800">
-                        {{ $correctionRequest->number }}
-                    </p>
-                </div>
-
-                <div>
-                    <p class="text-xs text-slate-500">Date Submitted</p>
-                    <p class="mt-1 text-sm font-semibold text-slate-800">
-                        {{ $correctionRequest->created_at?->timezone('Asia/Manila')->format('F d, Y · h:i A') ?? '—' }}
-                    </p>
-                </div>
-
-                <div>
-                    <p class="text-xs text-slate-500">Requested By</p>
-                    <p class="mt-1 text-sm font-semibold text-slate-800">
-                        {{ $correctionRequest->requester?->full_name ?? 'Unknown employee' }}
-                    </p>
-                    <p class="mt-0.5 text-xs text-slate-500">
-                        {{ $correctionRequest->requester?->employee_number ?? '—' }}
-                    </p>
-                </div>
-
-                <div>
-                    <p class="text-xs text-slate-500">Employee Role</p>
-                    <p class="mt-1 text-sm font-semibold text-slate-800">
-                        {{ $correctionRequest->requester?->role_label ?? '—' }}
-                    </p>
-                </div>
-
-                <div>
-                    <p class="text-xs text-slate-500">Affected Entity</p>
-                    <p class="mt-1 text-sm font-semibold text-slate-800">
-                        {{ $correctionRequest->entity_type }}
-                    </p>
-                </div>
-
-                <div>
-                    <p class="text-xs text-slate-500">Affected Record</p>
-                    <p class="mt-1 text-sm font-semibold text-slate-800">
-                        {{ $correctionRequest->entity_key }}
-                    </p>
-                </div>
-            </div>
-        </section>
-
-        {{-- Requester's reason --}}
-        <section class="aq-card overflow-hidden">
-            <div class="border-b border-slate-200 px-4 py-3 sm:px-5">
-                <h2 class="text-base font-semibold text-slate-900">
-                    Reason for Correction
-                </h2>
                 <p class="mt-1 text-xs text-slate-500">
-                    Explanation provided by the requesting employee.
+                    {{ \Illuminate\Support\Str::headline(
+                        strtolower($correctionRequest->correction_type)
+                    ) }}
                 </p>
+
             </div>
 
-            <div class="p-4 sm:p-5">
-                <p class="whitespace-pre-line text-sm leading-6 text-slate-700">{{ $correctionRequest->reason }}</p>
-            </div>
+            <dl class="grid grid-cols-1 gap-x-5 gap-y-3 px-4 py-3 sm:grid-cols-2 xl:grid-cols-3">
+
+                <div class="min-w-0">
+
+                    <dt class="text-xs text-slate-500">
+                        Requested By
+                    </dt>
+
+                    <dd class="mt-1 break-words text-xs font-semibold text-slate-800">
+                        {{ $correctionRequest->requester?->full_name ?? 'Unknown employee' }}
+                    </dd>
+
+                    <dd class="mt-0.5 text-[11px] text-slate-500">
+                        {{ $correctionRequest->requester?->employee_number ?? 'No employee number' }}
+                    </dd>
+
+                </div>
+
+                <div class="min-w-0">
+
+                    <dt class="text-xs text-slate-500">
+                        Requester Role
+                    </dt>
+
+                    <dd class="mt-1 flex flex-wrap items-center gap-2">
+
+                        <x-role-badge
+                            :role="$correctionRequest->requester?->role"
+                            :label="$correctionRequest->requester ? null : 'Unknown role'"
+                        />
+
+                        @if ($correctionRequest->requester?->designation)
+
+                            <span class="text-xs font-medium text-slate-700">
+                                {{ $correctionRequest->requester->designation->label() }}
+                            </span>
+
+                        @endif
+
+                    </dd>
+
+                </div>
+
+                <div class="min-w-0">
+
+                    <dt class="text-xs text-slate-500">
+                        Date Submitted
+                    </dt>
+
+                    <dd class="mt-1 text-xs font-semibold text-slate-800">
+                        {{ $correctionRequest->created_at?->timezone('Asia/Manila')->format('M d, Y · h:i A') ?? '—' }}
+                    </dd>
+
+                </div>
+
+                <div class="min-w-0">
+
+                    <dt class="text-xs text-slate-500">
+                        Affected Record
+                    </dt>
+
+                    <dd class="mt-1">
+
+                        <x-correction-record-label
+                            :correction="$correctionRequest"
+                        />
+
+                    </dd>
+
+                </div>
+
+                <div class="min-w-0 sm:col-span-2">
+
+                    <dt class="text-xs text-slate-500">
+                        Reason for Correction
+                    </dt>
+
+                    <dd class="mt-1 whitespace-pre-line break-words text-xs leading-5 text-slate-700">
+                        {{ $correctionRequest->reason }}
+                    </dd>
+
+                </div>
+
+            </dl>
+
+            {{-- Preserve technical record information --}}
+            <details class="border-t border-slate-100">
+
+                <summary class="cursor-pointer px-4 py-3 text-xs font-medium text-slate-600 hover:bg-slate-50">
+                    Technical details
+                </summary>
+
+                <dl class="grid grid-cols-1 gap-3 bg-slate-50 px-4 py-3 sm:grid-cols-2">
+
+                    <div>
+
+                        <dt class="text-[11px] text-slate-500">
+                            Database Table
+                        </dt>
+
+                        <dd class="mt-1 break-all font-mono text-xs text-slate-700">
+                            {{ $correctionRequest->entity_type }}
+                        </dd>
+
+                    </div>
+
+                    <div>
+
+                        <dt class="text-[11px] text-slate-500">
+                            Record ID
+                        </dt>
+
+                        <dd class="mt-1 break-all font-mono text-xs text-slate-700">
+                            {{ $correctionRequest->entity_key }}
+                        </dd>
+
+                    </div>
+
+                </dl>
+
+            </details>
+
         </section>
 
         {{-- Values comparison --}}
@@ -209,7 +288,7 @@
                     </p>
                 </div>
 
-                <div class="grid grid-cols-1 gap-5 p-4 sm:grid-cols-2 sm:p-5">
+                <div class="grid grid-cols-1 gap-x-5 gap-y-3 px-4 py-3 sm:grid-cols-2">
                     <div>
                         <p class="text-xs text-slate-500">Reviewed By</p>
                         <p class="mt-1 text-sm font-semibold text-slate-800">
@@ -253,7 +332,7 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 gap-5 p-4 sm:grid-cols-2 sm:p-5">
+                <div class="grid grid-cols-1 gap-x-5 gap-y-3 px-4 py-3 sm:grid-cols-2">
                     <div>
                         <p class="text-xs text-slate-500">Executed By</p>
                         <p class="mt-1 text-sm font-semibold text-slate-800">
@@ -390,7 +469,7 @@
 
         @else
             {{-- Completed request --}}
-            <section class="aq-card p-4 sm:p-5">
+            <section class="aq-card px-4 py-3">
                 <h2 class="text-base font-semibold text-slate-900">
                     Review Completed
                 </h2>

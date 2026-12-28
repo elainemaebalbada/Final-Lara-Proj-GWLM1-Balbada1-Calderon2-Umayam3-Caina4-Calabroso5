@@ -4,7 +4,7 @@
     $isAdmin = $employee->isAdmin();
     $isCollector = $employee->isCollector();
     $isTreasurer = $employee->isTreasurer();
-    $isReader = $employee->isMeterReader();
+    $canReadWaterOperations = \App\Support\WaterOperationsAccess::allows($employee, 'read');
 
     $navigation = [
         [
@@ -17,7 +17,10 @@
             'heading' => 'Water Services',
             'items' => [
                 ['Concessionaires', 'concessionaires.index', 'concessionaires.*', true, 'users'],
-                ['Meter Readings', 'meter-readings.index', 'meter-readings.*', $isAdmin || $isTreasurer || $isReader, 'gauge'],
+                ['Service Connections', 'service-connections.index', 'service-connections.*', true, 'connection'],
+                ['Meter Readings', 'meter-readings.index', 'meter-readings.*', $canReadWaterOperations, 'gauge'],
+                ['Meter Issues', 'meter-issues.index', 'meter-issues.*', $canReadWaterOperations, 'meter-issue'],
+                ['Meter Replacements', 'meter-replacements.index', 'meter-replacements.*', $canReadWaterOperations, 'meter-replacement'],
                 ['Classifications', 'classifications.index', 'classifications.*', true, 'layers'],
                 ['Water Tariffs', 'water-rates.index', 'water-rates.*', $isAdmin || $isTreasurer, 'tariff'],
             ],
@@ -70,7 +73,7 @@
            aria-label="AQUORA dashboard">
 
             <img
-                :class="sidebarCollapsed ? 'lg:hidden' : ''"
+                data-aq-collapse-hide :class="sidebarCollapsed ? 'lg:hidden' : ''"
                 src="{{ asset('images/aquora-logo-light.png') }}"
                 alt="AQUORA"
                 class="h-auto w-40 object-contain"
@@ -78,10 +81,14 @@
 
             <span
                 x-cloak
-                :class="sidebarCollapsed ? 'lg:flex' : ''"
+                data-aq-collapse-show :class="sidebarCollapsed ? 'lg:flex' : ''"
                 class="hidden items-center justify-center">
 
-                <x-application-logo class="h-9 w-9 text-aquora-300" />
+                <img
+                    src="{{ asset('images/aquora-icon.png') }}"
+                    alt=""
+                    class="h-10 w-10 object-contain"
+                >
 
             </span>
 
@@ -128,7 +135,7 @@
                 <section>
 
                     <h2
-                        :class="sidebarCollapsed ? 'lg:hidden' : ''"
+                        data-aq-collapse-hide :class="sidebarCollapsed ? 'lg:hidden' : ''"
                         class="mb-2 px-3 text-[10px] font-semibold
                                uppercase tracking-[0.13em] text-aquora-300">
 
@@ -156,7 +163,7 @@
 
                                 title="{{ $item[0] }}{{ $available ? '' : ' - Coming soon' }}"
                                 aria-label="{{ $item[0] }}"
-                                :class="sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''"
+                                data-aq-collapse-center :class="sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''"
                                 class="flex min-h-10 items-center gap-3
                                        rounded-lg px-3 py-2 text-[13px]
                                        transition-colors
@@ -188,6 +195,20 @@
                                         @case('users')
                                             <circle cx="9" cy="8" r="3"/>
                                             <path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6M21 21v-3a6 6 0 0 0-4-5"/>
+                                            @break
+
+                                        @case('connection')
+                                            <path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2"/>
+                                            <path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/>
+                                            @break
+
+                                        @case('meter-issue')
+                                            <path d="M10.3 3.8 2.2 18a2 2 0 0 0 1.7 3h16.2a2 2 0 0 0 1.7-3L13.7 3.8a2 2 0 0 0-3.4 0Z"/>
+                                            <path d="M12 9v4M12 17h.01"/>
+                                            @break
+
+                                        @case('meter-replacement')
+                                            <path d="M4 7h16m-4-4 4 4-4 4M20 17H4m4-4-4 4 4 4"/>
                                             @break
 
                                         @case('gauge')
@@ -253,7 +274,7 @@
                                 </svg>
 
                                 <span
-                                    :class="sidebarCollapsed ? 'lg:hidden' : ''"
+                                    data-aq-collapse-hide :class="sidebarCollapsed ? 'lg:hidden' : ''"
                                     class="min-w-0 flex-1 leading-snug">
 
                                     {{ $item[0] }}
@@ -262,7 +283,7 @@
 
                                 @unless ($available)
                                     <span
-                                        :class="sidebarCollapsed ? 'lg:hidden' : ''"
+                                        data-aq-collapse-hide :class="sidebarCollapsed ? 'lg:hidden' : ''"
                                         class="text-[9px] uppercase tracking-wide opacity-70">
                                         Soon
                                     </span>
@@ -297,7 +318,7 @@
            aria-label="Employee Profile"
            title="Employee Profile"
            @if (request()->routeIs('profile.*')) aria-current="page" @endif
-           :class="sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''"
+           data-aq-collapse-center :class="sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''"
            class="flex min-w-0 items-center gap-3 rounded-lg border border-white/10
                   px-2.5 py-2 text-left transition-colors
                   focus-visible:outline focus-visible:outline-2
@@ -315,7 +336,7 @@
 
             </div>
 
-            <div :class="sidebarCollapsed ? 'lg:hidden' : ''"
+            <div data-aq-collapse-hide :class="sidebarCollapsed ? 'lg:hidden' : ''"
                  class="min-w-0 flex-1">
 
                 <p class="truncate text-xs font-semibold text-white">
@@ -328,7 +349,7 @@
 
             </div>
 
-            <svg :class="sidebarCollapsed ? 'lg:hidden' : ''"
+            <svg data-aq-collapse-hide :class="sidebarCollapsed ? 'lg:hidden' : ''"
                  class="h-4 w-4 shrink-0 text-aquora-200"
                  viewBox="0 0 24 24" fill="none" stroke="currentColor"
                  stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
@@ -348,7 +369,7 @@
             <button type="submit"
                     aria-label="Sign out"
                     title="Sign out"
-                    :class="sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''"
+                    data-aq-collapse-center :class="sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''"
                     class="flex min-h-10 w-full items-center gap-3 rounded-lg
                            px-3 py-2 text-left text-[13px] font-medium text-red-200
                            transition-colors hover:bg-red-500/15 hover:text-red-100
@@ -364,7 +385,7 @@
 
                 </svg>
 
-                <span :class="sidebarCollapsed ? 'lg:hidden' : ''">
+                <span data-aq-collapse-hide :class="sidebarCollapsed ? 'lg:hidden' : ''">
                     Sign out
                 </span>
 

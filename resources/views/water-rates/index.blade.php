@@ -1,24 +1,57 @@
 <x-app-layout>
-    <div class="space-y-6">
 
+    @push('styles')
+        <style>
+            @container (min-width: 540px) {
+                .aq-filters.aq-filters--water-rates {
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                }
+            }
+
+            @container (min-width: 760px) {
+                .aq-filters.aq-filters--water-rates {
+                    grid-template-columns: repeat(3, minmax(0, 1fr));
+                }
+            }
+
+            @container (min-width: 1160px) {
+                .aq-filters.aq-filters--water-rates {
+                    grid-template-columns: minmax(0, 1.5fr)
+                                           repeat(4, minmax(0, 1fr))
+                                           auto;
+                }
+            }
+
+            .aq-water-rates-table th,
+            .aq-water-rates-table td {
+                border-right: 1px solid #e2e8f0;
+            }
+
+            .aq-water-rates-table th:last-child,
+            .aq-water-rates-table td:last-child {
+                border-right: 0;
+            }
+
+            .aq-water-rates-table tbody tr {
+                border-bottom: 1px solid #e2e8f0;
+            }
+
+            .aq-water-rates-table tbody tr:last-child {
+                border-bottom: 0;
+            }
+        </style>
+    @endpush
+
+    <div class="space-y-4">
+
+        {{-- Page heading --}}
         <x-page-heading
             title="Water Tariff Management"
             description="Manage versioned water tariffs and progressive consumption rates by classification."
-        >
-            <x-slot name="actions">
-                @if (auth()->user()->isAdmin())
-                    <a href="{{ route('water-rates.create') }}"
-                       class="aq-button-primary">
-                        + Add Water Tariff
-                    </a>
-                @endif
-            </x-slot>
-        </x-page-heading>
-
-        <x-flash-message />
+        />
 
         {{-- Tariff statistics --}}
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
 
             <x-stat-card
                 label="Total Tariffs"
@@ -46,257 +79,471 @@
 
         </div>
 
-        {{-- Tariff records --}}
-        <x-card
-            title="Water Tariff Records"
-            description="Search, filter, sort and review tariff versions, classifications, effective periods, and progressive rates."
-        >
+        {{-- Water tariff records --}}
+        <section class="aq-card overflow-hidden">
 
-            <form method="GET"
-                  action="{{ route('water-rates.index') }}"
-                  class="mb-6 grid grid-cols-1 gap-3 md:grid-cols-3 xl:grid-cols-6">
+            {{-- Records header --}}
+            <div class="flex flex-col gap-2 border-b border-slate-200
+                        bg-[#cce5e0] px-4 py-3 sm:flex-row
+                        sm:items-center sm:justify-between sm:px-5">
 
-                {{-- Search --}}
-                <input
-                    type="search"
-                    name="search"
-                    value="{{ request('search') }}"
-                    placeholder="Search tariff or classification..."
-                    class="w-full rounded-lg border-slate-300 text-sm focus:border-aquora-600 focus:ring-aquora-600"
-                >
+                <div>
 
-                {{-- Classification filter --}}
-                <select
-                    name="classification_id"
-                    class="rounded-lg border-slate-300 text-sm focus:border-aquora-600 focus:ring-aquora-600"
-                >
-                    <option value="">All Classifications</option>
+                    <h2 class="text-sm font-semibold text-slate-900">
+                        Water Tariff Records
+                    </h2>
 
-                    @foreach ($classifications as $classification)
-                        <option
-                            value="{{ $classification->id }}"
-                            @selected((string) request('classification_id') === (string) $classification->id)
-                        >
-                            {{ $classification->code }} - {{ $classification->name }}
-                        </option>
-                    @endforeach
-                </select>
+                    <p class="mt-0.5 text-xs text-slate-600">
+                        Review tariff versions, classifications, and effective periods.
+                    </p>
 
-                {{-- Status filter --}}
-                <select
-                    name="status"
-                    class="rounded-lg border-slate-300 text-sm focus:border-aquora-600 focus:ring-aquora-600"
-                >
-                    <option value="">All Statuses</option>
-                    <option value="DRAFT" @selected(request('status') === 'DRAFT')>Draft</option>
-                    <option value="SCHEDULED" @selected(request('status') === 'SCHEDULED')>Scheduled</option>
-                    <option value="ACTIVE" @selected(request('status') === 'ACTIVE')>Active</option>
-                    <option value="SUPERSEDED" @selected(request('status') === 'SUPERSEDED')>Superseded</option>
-                    <option value="CANCELLED" @selected(request('status') === 'CANCELLED')>Cancelled</option>
-                </select>
-
-                {{-- Sort column --}}
-                <select
-                    name="sort_by"
-                    class="rounded-lg border-slate-300 text-sm focus:border-aquora-600 focus:ring-aquora-600"
-                >
-                    <option value="effective_from" @selected($sortBy === 'effective_from')>Effective Date</option>
-                    <option value="name" @selected($sortBy === 'name')>Tariff Name</option>
-                    <option value="classification" @selected($sortBy === 'classification')>Classification</option>
-                    <option value="version" @selected($sortBy === 'version')>Version</option>
-                    <option value="status" @selected($sortBy === 'status')>Status</option>
-                    <option value="created_at" @selected($sortBy === 'created_at')>Date Created</option>
-                </select>
-
-                {{-- Sort direction --}}
-                <select
-                    name="sort_direction"
-                    class="rounded-lg border-slate-300 text-sm focus:border-aquora-600 focus:ring-aquora-600"
-                >
-                    <option value="asc" @selected($sortDirection === 'asc')>
-                        Ascending
-                    </option>
-                    <option value="desc" @selected($sortDirection === 'desc')>
-                        Descending
-                    </option>
-                </select>
-
-                <div class="flex gap-2">
-                    <button type="submit"
-                            class="aq-button-primary flex-1">
-                        Apply
-                    </button>
-
-                    <a href="{{ route('water-rates.index') }}"
-                       class="aq-button-secondary text-center">
-                        Reset
-                    </a>
                 </div>
 
-            </form>
+                @if (auth()->user()->isAdmin())
 
-            @if ($waterRates->isEmpty())
+                    <a
+                        href="{{ route('water-rates.create') }}"
+                        class="aq-button-primary !min-h-[36px]
+                               !px-3 !py-2 !text-xs whitespace-nowrap"
+                    >
+                        + Add Water Tariff
+                    </a>
 
-                <x-empty-state
-                    title="No water tariffs found"
-                    description="Try changing your search criteria or create a new water tariff."
-                />
+                @endif
 
-            @else
+            </div>
 
-                <div class="overflow-x-auto">
+            {{-- Search and filters --}}
+            <x-compact-filters>
 
-                    <table class="w-full text-left text-sm">
+                <form
+                    method="GET"
+                    action="{{ route('water-rates.index') }}"
+                    class="aq-filters aq-filters--water-rates"
+                >
 
-                        <thead class="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                            <tr>
-                                <th class="px-4 py-3">Tariff</th>
-                                <th class="px-4 py-3">Classification</th>
-                                <th class="px-4 py-3">Version</th>
-                                <th class="px-4 py-3">Effective Period</th>
-                                <th class="px-4 py-3">Tiers</th>
-                                <th class="px-4 py-3">Status</th>
+                    {{-- Search --}}
+                    <div>
 
-                                @if (auth()->user()->isAdmin())
-                                    <th class="px-4 py-3 text-right">Actions</th>
-                                @endif
-                            </tr>
-                        </thead>
+                        <label for="search" class="aq-label">
+                            Search
+                        </label>
 
-                        <tbody class="divide-y divide-slate-100">
+                        <input
+                            type="search"
+                            id="search"
+                            name="search"
+                            value="{{ request('search') }}"
+                            placeholder="Tariff or classification..."
+                            class="aq-input"
+                        >
 
-                            @foreach ($waterRates as $waterRate)
+                    </div>
 
-                                <tr class="hover:bg-slate-50">
+                    {{-- Classification --}}
+                    <div>
 
-                                    <td class="min-w-48 px-4 py-4">
-                                        <p class="font-semibold text-aquora-900">
-                                            {{ $waterRate->name }}
-                                        </p>
+                        <label for="classification_id" class="aq-label">
+                            Classification
+                        </label>
 
-                                        <p class="mt-1 text-xs text-slate-500">
-                                            {{ $waterRate->description ?: 'No description' }}
-                                        </p>
-                                    </td>
+                        <select
+                            name="classification_id"
+                            id="classification_id"
+                            class="aq-input"
+                        >
 
-                                    <td class="whitespace-nowrap px-4 py-4">
-                                        <p class="font-medium text-slate-800">
-                                            {{ $waterRate->classification->name ?? 'Unavailable' }}
-                                        </p>
+                            <option value="">All Classifications</option>
 
-                                        <p class="text-xs text-slate-500">
-                                            {{ $waterRate->classification->code ?? 'N/A' }}
-                                        </p>
-                                    </td>
+                            @foreach ($classifications as $classification)
 
-                                    <td class="whitespace-nowrap px-4 py-4">
-                                        <span class="font-semibold text-slate-700">
-                                            v{{ $waterRate->version }}
-                                        </span>
-                                    </td>
-
-                                    <td class="whitespace-nowrap px-4 py-4 text-slate-600">
-                                        <p>
-                                            {{ $waterRate->effective_from?->format('M d, Y') }}
-                                        </p>
-
-                                        <p class="mt-1 text-xs text-slate-500">
-                                            Until:
-                                            {{ $waterRate->effective_until?->format('M d, Y') ?? 'No end date' }}
-                                        </p>
-                                    </td>
-
-                                    <td class="whitespace-nowrap px-4 py-4">
-                                        <span class="font-semibold text-slate-700">
-                                            {{ $waterRate->tiers_count }}
-                                        </span>
-
-                                        <span class="text-xs text-slate-500">
-                                            {{ $waterRate->tiers_count === 1 ? 'tier' : 'tiers' }}
-                                        </span>
-                                    </td>
-
-                                    <td class="whitespace-nowrap px-4 py-4">
-                                        <x-status-badge
-                                            :status="$waterRate->status"
-                                        />
-                                    </td>
-
-                                    @if (auth()->user()->isAdmin())
-                                        <td class="whitespace-nowrap px-4 py-4 text-right">
-
-                                            <div class="flex justify-end gap-3">
-
-                                                @if ($waterRate->isDraft())
-
-                                                    <a
-                                                        href="{{ route('water-rates.edit', $waterRate) }}"
-                                                        class="text-xs font-semibold text-aquora-700 hover:underline"
-                                                    >
-                                                        Edit
-                                                    </a>
-
-                                                    <form
-                                                        method="POST"
-                                                        action="{{ route('water-rates.activate', $waterRate) }}"
-                                                        onsubmit="return confirm('Are you sure you want to approve and activate or schedule this water tariff? Please verify its effective date and progressive rates before proceeding.')"
-                                                    >
-                                                        @csrf
-
-                                                        <button
-                                                            type="submit"
-                                                            class="text-xs font-semibold text-green-700 hover:underline"
-                                                        >
-                                                            Activate
-                                                        </button>
-                                                    </form>
-
-                                                    <form
-                                                        method="POST"
-                                                        action="{{ route('water-rates.destroy', $waterRate) }}"
-                                                        onsubmit="return confirm('Are you sure you want to delete this tariff draft?')"
-                                                    >
-                                                        @csrf
-                                                        @method('DELETE')
-
-                                                        <button
-                                                            type="submit"
-                                                            class="text-xs font-semibold text-red-600 hover:underline"
-                                                        >
-                                                            Delete
-                                                        </button>
-                                                    </form>
-
-                                                @else
-
-                                                    <span class="text-xs text-slate-400">
-                                                        Read only
-                                                    </span>
-
-                                                @endif
-
-                                            </div>
-
-                                        </td>
-                                    @endif
-
-                                </tr>
+                                <option
+                                    value="{{ $classification->id }}"
+                                    @selected((string) request('classification_id') === (string) $classification->id)
+                                >
+                                    {{ $classification->code }} - {{ $classification->name }}
+                                </option>
 
                             @endforeach
 
-                        </tbody>
+                        </select>
 
-                    </table>
+                    </div>
 
-                </div>
+                    {{-- Status --}}
+                    <div>
 
-                <div class="mt-5">
+                        <label for="status" class="aq-label">
+                            Status
+                        </label>
+
+                        <select name="status" id="status" class="aq-input">
+
+                            <option value="">All Statuses</option>
+
+                            <option value="DRAFT" @selected(request('status') === 'DRAFT')>
+                                Draft
+                            </option>
+
+                            <option value="SCHEDULED" @selected(request('status') === 'SCHEDULED')>
+                                Scheduled
+                            </option>
+
+                            <option value="ACTIVE" @selected(request('status') === 'ACTIVE')>
+                                Active
+                            </option>
+
+                            <option value="SUPERSEDED" @selected(request('status') === 'SUPERSEDED')>
+                                Superseded
+                            </option>
+
+                            <option value="CANCELLED" @selected(request('status') === 'CANCELLED')>
+                                Cancelled
+                            </option>
+
+                        </select>
+
+                    </div>
+
+                    {{-- Sort column --}}
+                    <div>
+
+                        <label for="sort_by" class="aq-label">
+                            Sort By
+                        </label>
+
+                        <select name="sort_by" id="sort_by" class="aq-input">
+
+                            <option
+                                value="effective_from"
+                                @selected($sortBy === 'effective_from')
+                            >
+                                Effective Date
+                            </option>
+
+                            <option value="name" @selected($sortBy === 'name')>
+                                Tariff Name
+                            </option>
+
+                            <option
+                                value="classification"
+                                @selected($sortBy === 'classification')
+                            >
+                                Classification
+                            </option>
+
+                            <option value="version" @selected($sortBy === 'version')>
+                                Version
+                            </option>
+
+                            <option value="status" @selected($sortBy === 'status')>
+                                Status
+                            </option>
+
+                            <option value="created_at" @selected($sortBy === 'created_at')>
+                                Date Created
+                            </option>
+
+                        </select>
+
+                    </div>
+
+                    {{-- Sort direction --}}
+                    <div>
+
+                        <label for="sort_direction" class="aq-label">
+                            Direction
+                        </label>
+
+                        <select
+                            name="sort_direction"
+                            id="sort_direction"
+                            class="aq-input"
+                        >
+
+                            <option value="asc" @selected($sortDirection === 'asc')>
+                                Ascending
+                            </option>
+
+                            <option value="desc" @selected($sortDirection === 'desc')>
+                                Descending
+                            </option>
+
+                        </select>
+
+                    </div>
+
+                    {{-- Filter actions --}}
+                    <div class="aq-filter-actions">
+
+                        <button type="submit" class="aq-button-primary">
+                            Apply
+                        </button>
+
+                        <a
+                            href="{{ route('water-rates.index') }}"
+                            class="aq-button-secondary"
+                        >
+                            Reset
+                        </a>
+
+                    </div>
+
+                </form>
+
+            </x-compact-filters>
+
+            {{-- Water tariff table --}}
+            <div class="overflow-x-auto">
+
+                <table class="aq-table aq-water-rates-table
+                              w-full border-collapse text-left text-sm">
+
+                    <thead class="border-y border-slate-200 bg-slate-50
+                                  text-xs uppercase text-slate-600">
+
+                        <tr>
+
+                            <th scope="col" class="px-4 py-3 whitespace-nowrap">
+                                Tariff
+                            </th>
+
+                            <th scope="col" class="px-4 py-3 whitespace-nowrap">
+                                Classification
+                            </th>
+
+                            <th scope="col" class="px-4 py-3 whitespace-nowrap">
+                                Version
+                            </th>
+
+                            <th scope="col" class="px-4 py-3 whitespace-nowrap">
+                                Effective Period
+                            </th>
+
+                            <th scope="col" class="px-4 py-3 whitespace-nowrap">
+                                Tiers
+                            </th>
+
+                            <th scope="col" class="px-4 py-3 whitespace-nowrap">
+                                Status
+                            </th>
+
+                            @if (auth()->user()->isAdmin())
+
+                                <th scope="col" class="px-4 py-3 text-right whitespace-nowrap">
+                                    Actions
+                                </th>
+
+                            @endif
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody class="bg-white">
+
+                        @forelse ($waterRates as $waterRate)
+
+                            <tr class="hover:bg-slate-50">
+
+                                {{-- Tariff --}}
+                                <td class="min-w-48 px-4 py-3">
+
+                                    <p class="font-semibold text-aquora-900">
+                                        {{ $waterRate->name }}
+                                    </p>
+
+                                    <p class="mt-0.5 text-xs text-slate-500">
+                                        {{ $waterRate->description ?: 'No description' }}
+                                    </p>
+
+                                </td>
+
+                                {{-- Classification --}}
+                                <td class="px-4 py-3 whitespace-nowrap">
+
+                                    <p class="font-medium text-slate-800">
+                                        {{ $waterRate->classification->name ?? 'Unavailable' }}
+                                    </p>
+
+                                    <p class="text-xs text-slate-500">
+                                        {{ $waterRate->classification->code ?? 'N/A' }}
+                                    </p>
+
+                                </td>
+
+                                {{-- Version --}}
+                                <td class="px-4 py-3 whitespace-nowrap">
+
+                                    <span class="font-semibold text-slate-700">
+                                        v{{ $waterRate->version }}
+                                    </span>
+
+                                </td>
+
+                                {{-- Effective Period --}}
+                                <td class="px-4 py-3 whitespace-nowrap text-slate-600">
+
+                                    <p>
+                                        {{ $waterRate->effective_from?->format('M d, Y') }}
+                                    </p>
+
+                                    <p class="mt-0.5 text-xs text-slate-500">
+                                        Until:
+                                        {{ $waterRate->effective_until?->format('M d, Y') ?? 'No end date' }}
+                                    </p>
+
+                                </td>
+
+                                {{-- Tiers --}}
+                                <td class="px-4 py-3 whitespace-nowrap">
+
+                                    <span class="font-semibold text-slate-700">
+                                        {{ $waterRate->tiers_count }}
+                                    </span>
+
+                                    <span class="text-xs text-slate-500">
+                                        {{ $waterRate->tiers_count === 1 ? 'tier' : 'tiers' }}
+                                    </span>
+
+                                </td>
+
+                                {{-- Status --}}
+                                <td class="px-4 py-3 whitespace-nowrap">
+
+                                    <x-status-badge :status="$waterRate->status" />
+
+                                </td>
+
+                                {{-- Administrator actions --}}
+                                @if (auth()->user()->isAdmin())
+
+                                    <td class="px-4 py-3 text-right whitespace-nowrap">
+
+                                        <div class="flex items-center justify-end gap-3">
+
+                                            @if ($waterRate->isDraft())
+
+                                                {{-- Edit draft --}}
+                                                <a
+                                                    href="{{ route('water-rates.edit', $waterRate) }}"
+                                                    class="text-xs font-semibold text-aquora-700
+                                                           hover:underline"
+                                                >
+                                                    Edit
+                                                </a>
+
+                                                {{-- Activate draft --}}
+                                                <form
+                                                    method="POST"
+                                                    action="{{ route('water-rates.activate', $waterRate) }}"
+                                                    onsubmit="return confirm('Are you sure you want to approve and activate or schedule this water tariff? Please verify its effective date and progressive rates before proceeding.')"
+                                                >
+
+                                                    @csrf
+
+                                                    <button
+                                                        type="submit"
+                                                        class="text-xs font-semibold text-emerald-700
+                                                               hover:underline"
+                                                    >
+                                                        Activate
+                                                    </button>
+
+                                                </form>
+
+                                                {{-- Delete draft --}}
+                                                <form
+                                                    method="POST"
+                                                    action="{{ route('water-rates.destroy', $waterRate) }}"
+                                                    onsubmit="return confirm('Are you sure you want to delete this tariff draft?')"
+                                                >
+
+                                                    @csrf
+                                                    @method('DELETE')
+
+                                                    <button
+                                                        type="submit"
+                                                        class="text-xs font-semibold text-red-600
+                                                               hover:underline"
+                                                    >
+                                                        Delete
+                                                    </button>
+
+                                                </form>
+
+                                            @else
+
+                                                <span class="text-xs text-slate-400">
+                                                    Read only
+                                                </span>
+
+                                            @endif
+
+                                        </div>
+
+                                    </td>
+
+                                @endif
+
+                            </tr>
+
+                        @empty
+
+                            <tr>
+
+                                <td
+                                    colspan="{{ auth()->user()->isAdmin() ? 7 : 6 }}"
+                                    class="px-4 py-7 text-center"
+                                >
+
+                                    <p class="text-sm font-semibold text-slate-700">
+                                        No water tariffs found.
+                                    </p>
+
+                                    @if (
+                                        filled(request('search'))
+                                        || filled(request('classification_id'))
+                                        || filled(request('status'))
+                                    )
+
+                                        <p class="mt-1 text-xs text-slate-500">
+                                            Try changing your search or filters.
+                                        </p>
+
+                                        <a
+                                            href="{{ route('water-rates.index') }}"
+                                            class="mt-2 inline-block text-xs font-semibold
+                                                   text-aquora-700 hover:text-aquora-900"
+                                        >
+                                            Clear search and filters
+                                        </a>
+
+                                    @endif
+
+                                </td>
+
+                            </tr>
+
+                        @endforelse
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+            {{-- Pagination --}}
+            @if ($waterRates->hasPages())
+
+                <div class="border-t border-slate-200 px-4 py-3">
                     {{ $waterRates->links() }}
                 </div>
 
             @endif
 
-        </x-card>
+        </section>
 
     </div>
+
 </x-app-layout>

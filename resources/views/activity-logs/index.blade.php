@@ -1,5 +1,5 @@
 <x-app-layout>
-    <div class="mx-auto max-w-7xl space-y-4">
+    <div class="w-full max-w-none space-y-4">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <h1 class="aq-page-title">Audit Logs</h1>
@@ -10,25 +10,29 @@
         </div>
 
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div class="aq-card p-4">
-                <p class="text-xs font-medium text-slate-500">Total Activities</p>
-                <p class="mt-1 text-xl font-bold text-aquora-900">{{ number_format($totalActivities) }}</p>
-                <p class="mt-1 text-[11px] text-slate-500">All recorded audit events</p>
-            </div>
+            <x-stat-card
+                label="Total Activities"
+                :value="number_format($totalActivities)"
+                description="All recorded audit events"
+            />
 
-            <div class="aq-card p-4">
-                <p class="text-xs font-medium text-slate-500">Today's Activities</p>
-                <p class="mt-1 text-xl font-bold text-aquora-900">{{ number_format($todayActivities) }}</p>
-                <p class="mt-1 text-[11px] text-slate-500">Recorded today (Asia/Manila)</p>
-            </div>
+            <x-stat-card
+                label="Today's Activities"
+                :value="number_format($todayActivities)"
+                description="Recorded today (Asia/Manila)"
+            />
         </div>
 
         <section class="aq-card overflow-hidden">
-            <div class="border-b border-slate-100 px-4 py-3 sm:px-5">
-                <h2 class="text-base font-semibold text-slate-900">Search and Filters</h2>
-                <p class="mt-1 text-xs text-slate-500">
-                    Narrow the activity history by employee, action, entity, role, or date.
-                </p>
+            <div class="flex flex-col gap-1 border-b border-slate-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                <div>
+                    <h2 class="text-base font-semibold text-slate-900">Activity History</h2>
+                    <p class="mt-1 text-xs text-slate-500">
+                        Showing {{ $activities->firstItem() ?? 0 }}–{{ $activities->lastItem() ?? 0 }}
+                        of {{ number_format($activities->total()) }} records
+                    </p>
+                </div>
+                <span class="text-[11px] text-slate-500">Newest activities first</span>
             </div>
 
             <x-compact-filters>
@@ -66,11 +70,11 @@
                     </div>
 
                     <div>
-                        <label for="entity_type" class="aq-label">Entity Type</label>
+                        <label for="entity_type" class="aq-label">Record Type</label>
                         <select id="entity_type" name="entity_type" class="aq-input w-full">
-                            <option value="">All entities</option>
+                            <option value="">All record types</option>
                             @foreach ($entityTypes as $entityType)
-                                <option value="{{ $entityType }}" @selected(request('entity_type') === $entityType)>{{ $entityType }}</option>
+                                <option value="{{ $entityType }}" @selected(request('entity_type') === $entityType)>{{ \App\Support\AuditRecordLabel::type($entityType) }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -95,19 +99,6 @@
                     </div>
                 </form>
             </x-compact-filters>
-        </section>
-
-        <section class="aq-card overflow-hidden">
-            <div class="flex flex-col gap-1 border-b border-slate-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-                <div>
-                    <h2 class="text-base font-semibold text-slate-900">Activity History</h2>
-                    <p class="mt-1 text-xs text-slate-500">
-                        Showing {{ $activities->firstItem() ?? 0 }}–{{ $activities->lastItem() ?? 0 }}
-                        of {{ number_format($activities->total()) }} records
-                    </p>
-                </div>
-                <span class="text-[11px] text-slate-500">Newest activities first</span>
-            </div>
 
             @if ($activities->isEmpty())
                 <div class="px-5 py-12 text-center">
@@ -119,7 +110,7 @@
             @else
                 <x-record-cards>
                     <div class="w-full overflow-x-auto">
-                        <table role="table" class="aq-list w-full min-w-[1050px] table-fixed border-collapse">
+                        <table role="table" class="aq-workspace-table aq-list w-full min-w-[1050px] table-fixed border-collapse">
                             <colgroup>
                                 <col style="width: 12%">
                                 <col style="width: 17%">
@@ -163,17 +154,15 @@
                                         </td>
 
                                         <td role="cell" class="px-4 py-3"><span class="aq-field-label" aria-hidden="true">Action</span>
-                                            <span class="inline-flex max-w-full rounded-md bg-aquora-50 px-2 py-1 text-[11px] font-semibold text-aquora-800 break-words">
-                                                {{ $activity->action }}
-                                            </span>
+                                            <x-audit-action-badge :action="$activity->action" />
                                         </td>
 
                                         <td role="cell" class="px-4 py-3 text-xs text-slate-600"><span class="aq-field-label" aria-hidden="true">Affected Record</span>
                                             <span class="block font-medium text-slate-700">
-                                                {{ $activity->entity_type }}
+                                                {{ \App\Support\AuditRecordLabel::type($activity->entity_type) }}
                                             </span>
                                             <span class="mt-0.5 block text-[11px] text-slate-400">
-                                                {{ $activity->entity_key ?? 'No record key' }}
+                                                {{ \App\Support\AuditRecordLabel::reference($activity) }}
                                             </span>
                                         </td>
 

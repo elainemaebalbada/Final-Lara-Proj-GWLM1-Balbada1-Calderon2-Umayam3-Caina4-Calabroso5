@@ -1,182 +1,321 @@
 <x-app-layout>
-    <x-slot name="header">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <h2 class="font-semibold text-xl text-gray-800">
-                Meter Replacement History
-            </h2>
 
-            @if(auth()->user()->isAdmin())
-                <a href="{{ route('meter-replacements.create') }}"
-                   class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-center">
-                    + Register Replacement
-                </a>
-            @endif
-        </div>
-    </x-slot>
+    @push('styles')
+        <style>
+            @container (min-width: 540px) {
+                .aq-filters.aq-filters--meter-replacements {
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                }
 
-    <div class="py-8">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                .aq-filters.aq-filters--meter-replacements .aq-filter-actions {
+                    grid-column: span 2;
+                }
+            }
 
-            @if(session('success'))
-                <div class="mb-5 p-4 bg-green-100 text-green-800 rounded-lg">
-                    {{ session('success') }}
+            @container (min-width: 720px) {
+                .aq-filters.aq-filters--meter-replacements {
+                    grid-template-columns: minmax(0, 2fr)
+                                           minmax(0, 1fr)
+                                           auto;
+                }
+
+                .aq-filters.aq-filters--meter-replacements .aq-filter-actions {
+                    grid-column: auto;
+                }
+            }
+
+            .aq-meter-replacements-table th,
+            .aq-meter-replacements-table td {
+                border-right: 1px solid #e2e8f0;
+            }
+
+            .aq-meter-replacements-table th:last-child,
+            .aq-meter-replacements-table td:last-child {
+                border-right: 0;
+            }
+
+            .aq-meter-replacements-table tbody tr {
+                border-bottom: 1px solid #e2e8f0;
+            }
+
+            .aq-meter-replacements-table tbody tr:last-child {
+                border-bottom: 0;
+            }
+        </style>
+    @endpush
+
+    <div class="space-y-4">
+
+        {{-- Page heading --}}
+        <x-page-heading
+            title="Meter Replacement History"
+            description="Manage meter replacement records and preserve historical meter readings."
+        />
+
+        <section class="aq-card overflow-hidden">
+
+            {{-- Records header --}}
+            <div class="flex flex-col gap-2 border-b border-slate-200
+                        bg-[#cce5e0] px-4 py-3 sm:flex-row
+                        sm:items-center sm:justify-between sm:px-5">
+
+                <div>
+
+                    <h2 class="text-sm font-semibold text-slate-900">
+                        Meter Replacement Records
+                    </h2>
+
+                    <p class="mt-0.5 text-xs text-slate-600">
+                        {{ number_format($replacements->total()) }}
+                        registered meter replacements
+                    </p>
+
                 </div>
-            @endif
 
-            <div class="bg-white shadow-sm rounded-lg p-6">
+                @if (auth()->user()->isAdmin())
 
-                {{-- Search --}}
-                <form method="GET"
-                      action="{{ route('meter-replacements.index') }}"
-                      class="mb-6">
+                    <a
+                        href="{{ route('meter-replacements.create') }}"
+                        class="aq-button-primary !min-h-[36px]
+                               !px-3 !py-2 !text-xs whitespace-nowrap"
+                    >
+                        + Register Replacement
+                    </a>
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                @endif
 
-                        <div>
-                            <label class="block text-sm font-medium mb-2">
-                                Search
-                            </label>
+            </div>
 
-                            <input type="text"
-                                   name="search"
-                                   value="{{ request('search') }}"
-                                   placeholder="Old meter, new meter, or reason"
-                                   class="w-full rounded-lg border-gray-300">
-                        </div>
+            {{-- Search and filters --}}
+            <x-compact-filters>
 
-                        <div>
-                            <label class="block text-sm font-medium mb-2">
-                                Replacement Date
-                            </label>
+                <form
+                    method="GET"
+                    action="{{ route('meter-replacements.index') }}"
+                    class="aq-filters aq-filters--meter-replacements"
+                >
 
-                            <input type="date"
-                                   name="replacement_date"
-                                   value="{{ request('replacement_date') }}"
-                                   class="w-full rounded-lg border-gray-300">
-                        </div>
+                    {{-- Search --}}
+                    <div>
+
+                        <label for="search" class="aq-label">
+                            Search
+                        </label>
+
+                        <input
+                            type="text"
+                            id="search"
+                            name="search"
+                            value="{{ request('search') }}"
+                            placeholder="Old meter, new meter, or reason"
+                            class="aq-input"
+                        >
 
                     </div>
 
-                    <div class="flex gap-3 mt-4">
+                    {{-- Replacement Date --}}
+                    <div>
 
-                        <button type="submit"
-                                class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                        <label for="replacement_date" class="aq-label">
+                            Replacement Date
+                        </label>
+
+                        <input
+                            type="date"
+                            id="replacement_date"
+                            name="replacement_date"
+                            value="{{ request('replacement_date') }}"
+                            class="aq-input"
+                        >
+
+                    </div>
+
+                    {{-- Filter actions --}}
+                    <div class="aq-filter-actions">
+
+                        <button type="submit" class="aq-button-primary">
                             Search
                         </button>
 
-                        <a href="{{ route('meter-replacements.index') }}"
-                           class="px-4 py-2 bg-gray-200 rounded-lg hover:bg-gray-300">
+                        <a
+                            href="{{ route('meter-replacements.index') }}"
+                            class="aq-button-secondary"
+                        >
                             Reset
                         </a>
 
                     </div>
+
                 </form>
 
-                {{-- Replacement table --}}
-                <div class="overflow-x-auto">
+            </x-compact-filters>
 
-                    <table class="min-w-full divide-y divide-gray-200">
+            {{-- Replacement records table --}}
+            <div class="overflow-x-auto">
 
-                        <thead class="bg-gray-50">
-                            <tr>
-                                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">
-                                    Old Meter
-                                </th>
+                <table class="aq-table aq-meter-replacements-table
+                              w-full border-collapse text-left text-sm">
 
-                                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">
-                                    New Meter
-                                </th>
+                    <thead class="border-y border-slate-200 bg-slate-50
+                                  text-xs uppercase text-slate-600">
 
-                                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">
-                                    Replacement Date
-                                </th>
+                        <tr>
 
-                                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">
-                                    Old Final Reading
-                                </th>
+                            <th scope="col" class="px-4 py-3 whitespace-nowrap">
+                                Old Meter
+                            </th>
 
-                                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">
-                                    New Initial Reading
-                                </th>
+                            <th scope="col" class="px-4 py-3 whitespace-nowrap">
+                                New Meter
+                            </th>
 
-                                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">
-                                    Recorded By
-                                </th>
+                            <th scope="col" class="px-4 py-3 whitespace-nowrap">
+                                Replacement Date
+                            </th>
 
-                                <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">
-                                    Action
-                                </th>
+                            <th scope="col" class="px-4 py-3 text-right whitespace-nowrap">
+                                Old Final Reading
+                            </th>
+
+                            <th scope="col" class="px-4 py-3 text-right whitespace-nowrap">
+                                New Initial Reading
+                            </th>
+
+                            <th scope="col" class="px-4 py-3 whitespace-nowrap">
+                                Recorded By
+                            </th>
+
+                            <th scope="col" class="px-4 py-3 text-right whitespace-nowrap">
+                                Action
+                            </th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody class="bg-white">
+
+                        @forelse ($replacements as $replacement)
+
+                            <tr class="hover:bg-slate-50">
+
+                                {{-- Old Meter --}}
+                                <td class="px-4 py-3 font-semibold
+                                           text-slate-800 whitespace-nowrap">
+                                    {{ $replacement->old_meter_number }}
+                                </td>
+
+                                {{-- New Meter --}}
+                                <td class="px-4 py-3 font-semibold
+                                           text-slate-800 whitespace-nowrap">
+                                    {{ $replacement->new_meter_number }}
+                                </td>
+
+                                {{-- Replacement Date --}}
+                                <td class="px-4 py-3 text-slate-700 whitespace-nowrap">
+                                    {{ $replacement->replacement_date?->format('M d, Y') }}
+                                </td>
+
+                                {{-- Old Final Reading --}}
+                                <td class="px-4 py-3 text-right text-slate-700
+                                           tabular-nums whitespace-nowrap">
+                                    {{ number_format((float) $replacement->old_final_reading, 3) }}
+                                    m&sup3;
+                                </td>
+
+                                {{-- New Initial Reading --}}
+                                <td class="px-4 py-3 text-right text-slate-700
+                                           tabular-nums whitespace-nowrap">
+                                    {{ number_format((float) $replacement->new_initial_reading, 3) }}
+                                    m&sup3;
+                                </td>
+
+                                {{-- Recorded By --}}
+                                <td class="px-4 py-3 text-slate-700">
+                                    {{ $replacement->recordedBy?->name ?? 'Unknown' }}
+                                </td>
+
+                                {{-- Action --}}
+                                <td class="px-4 py-3 text-right whitespace-nowrap">
+
+                                    <a
+                                        href="{{ route('meter-replacements.show', $replacement) }}"
+                                        class="text-xs font-semibold text-aquora-700
+                                               hover:text-aquora-900"
+                                    >
+                                        View Details
+                                    </a>
+
+                                </td>
+
                             </tr>
-                        </thead>
 
-                        <tbody class="bg-white divide-y divide-gray-200">
+                        @empty
 
-                            @forelse($replacements as $replacement)
+                            <tr>
 
-                                <tr class="hover:bg-gray-50">
+                                <td colspan="7" class="px-4 py-7 text-center">
 
-                                    <td class="px-4 py-4 text-sm font-medium text-gray-900">
-                                        {{ $replacement->old_meter_number }}
-                                    </td>
-
-                                    <td class="px-4 py-4 text-sm font-medium text-gray-900">
-                                        {{ $replacement->new_meter_number }}
-                                    </td>
-
-                                    <td class="px-4 py-4 text-sm text-gray-700">
-                                        {{ $replacement->replacement_date?->format('M d, Y') }}
-                                    </td>
-
-                                    <td class="px-4 py-4 text-sm text-gray-700">
-                                        {{ number_format((float) $replacement->old_final_reading, 3) }} m³
-                                    </td>
-
-                                    <td class="px-4 py-4 text-sm text-gray-700">
-                                        {{ number_format((float) $replacement->new_initial_reading, 3) }} m³
-                                    </td>
-
-                                    <td class="px-4 py-4 text-sm text-gray-700">
-                                        {{ $replacement->recordedBy?->name ?? 'Unknown' }}
-                                    </td>
-
-                                    <td class="px-4 py-4 text-right text-sm">
-                                        <a href="{{ route('meter-replacements.show', $replacement) }}"
-                                           class="text-blue-600 hover:text-blue-800 font-medium">
-                                            View Details
-                                        </a>
-                                    </td>
-
-                                </tr>
-
-                            @empty
-
-                                <tr>
-                                    <td colspan="7"
-                                        class="px-4 py-10 text-center text-gray-500">
+                                    <p class="text-sm font-semibold text-slate-700">
                                         No meter replacement records found.
-                                    </td>
-                                </tr>
+                                    </p>
 
-                            @endforelse
+                                    @if (
+                                        filled(request('search'))
+                                        || filled(request('replacement_date'))
+                                    )
 
-                        </tbody>
+                                        <p class="mt-1 text-xs text-slate-500">
+                                            Try changing your search or filter.
+                                        </p>
 
-                    </table>
+                                        <a
+                                            href="{{ route('meter-replacements.index') }}"
+                                            class="mt-2 inline-block text-xs font-semibold
+                                                   text-aquora-700 hover:text-aquora-900"
+                                        >
+                                            Clear search and filters
+                                        </a>
 
-                </div>
+                                    @endif
 
-                {{-- Pagination --}}
-                <div class="mt-6">
-                    {{ $replacements->links() }}
-                </div>
+                                </td>
 
-                <div class="mt-3 text-sm text-gray-500">
-                    Showing {{ $replacements->firstItem() ?? 0 }}
-                    to {{ $replacements->lastItem() ?? 0 }}
-                    of {{ $replacements->total() }} replacement records.
-                </div>
+                            </tr>
+
+                        @endforelse
+
+                    </tbody>
+
+                </table>
 
             </div>
-        </div>
+
+            {{-- Pagination --}}
+            @if ($replacements->total() > 0)
+
+                <div class="border-t border-slate-200 px-4 py-3">
+
+                    @if ($replacements->hasPages())
+
+                        {{ $replacements->links() }}
+
+                    @else
+
+                        <p class="text-xs text-slate-500">
+                            Showing {{ $replacements->firstItem() ?? 0 }}
+                            to {{ $replacements->lastItem() ?? 0 }}
+                            of {{ $replacements->total() }} replacement records.
+                        </p>
+
+                    @endif
+
+                </div>
+
+            @endif
+
+        </section>
+
     </div>
+
 </x-app-layout>

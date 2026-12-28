@@ -1,156 +1,285 @@
 <x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800">
-            Report Meter Issue
-        </h2>
-    </x-slot>
 
-    <div class="py-8">
-        <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+    @push('styles')
+        <style>
+            .aq-meter-issue-registration .aq-registration-card {
+                border: 1px solid #9fbfb9;
+            }
 
-            <div class="bg-white shadow-sm rounded-lg p-6">
+            .aq-meter-issue-registration .aq-registration-card > div:first-child {
+                background-color: #cce5e0;
+                border-bottom: 1px solid #b8d4ce;
+            }
 
-                @if($errors->any())
-                    <div class="mb-5 p-4 bg-red-100 text-red-800 rounded-lg">
+            .aq-meter-issue-registration .aq-label {
+                display: block;
+                font-size: 12px;
+                line-height: 17px;
+            }
 
-                        <p class="font-semibold mb-2">
-                            Please correct the following:
-                        </p>
+            .aq-meter-issue-registration .aq-input {
+                width: 100%;
+                min-height: 36px;
+                padding: 7px 11px;
+                font-size: 13px;
+                line-height: 20px;
+                border-radius: 7px;
+            }
 
-                        <ul class="list-disc pl-5 text-sm">
-                            @foreach($errors->all() as $error)
-                                <li>{{ $error }}</li>
-                            @endforeach
-                        </ul>
+            .aq-meter-issue-registration select.aq-input {
+                padding-right: 32px;
+            }
 
-                    </div>
-                @endif
+            .aq-meter-issue-registration textarea.aq-input {
+                min-height: 76px;
+                resize: vertical;
+            }
 
-                <form method="POST"
-                      action="{{ route('meter-issues.store') }}"
-                      class="space-y-6">
+            .aq-meter-issue-registration .aq-button-primary,
+            .aq-meter-issue-registration .aq-button-secondary {
+                min-height: 36px;
+                padding: 7px 12px;
+                font-size: 12px;
+                line-height: 20px;
+            }
 
-                    @csrf
+            @media (max-width: 639px) {
+                .aq-meter-issue-registration .aq-input,
+                .aq-meter-issue-registration .aq-button-primary,
+                .aq-meter-issue-registration .aq-button-secondary {
+                    min-height: 44px;
+                }
 
+                .aq-meter-issue-registration .aq-input {
+                    font-size: 16px;
+                }
+            }
+        </style>
+    @endpush
+
+    <div class="aq-meter-issue-registration space-y-4">
+
+        {{-- Page heading --}}
+        <x-page-heading
+            title="Report Meter Issue"
+            description="Report problems involving water meters or service connections."
+        >
+
+            <x-slot name="actions">
+
+                <a
+                    href="{{ route('meter-issues.index') }}"
+                    class="aq-button-secondary inline-flex items-center gap-2"
+                >
+
+                    <svg
+                        class="h-4 w-4"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        aria-hidden="true"
+                    >
+                        <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            d="M15 19l-7-7 7-7"
+                        />
+                    </svg>
+
+                    Back to Meter Issues
+
+                </a>
+
+            </x-slot>
+
+        </x-page-heading>
+
+        {{-- Meter issue form --}}
+        <form
+            method="POST"
+            action="{{ route('meter-issues.store') }}"
+            class="space-y-4"
+        >
+
+            @csrf
+
+            <x-card
+                title="Meter Issue Information"
+                description="Identify the affected meter and describe the reported problem."
+                class="aq-registration-card overflow-hidden"
+            >
+
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+
+                    {{-- Meter Number --}}
                     <div>
-                        <label class="block text-sm font-medium mb-2">
+
+                        <label for="meter_number" class="aq-label">
                             Meter Number
+                            <span class="text-red-500">*</span>
                         </label>
 
-                        <select name="meter_number"
-                                required
-                                class="w-full rounded-lg border-gray-300">
+                        <select
+                            name="meter_number"
+                            id="meter_number"
+                            required
+                            class="aq-input mt-1"
+                        >
 
                             <option value="">Select a meter</option>
 
-                            @foreach($meters as $meter)
-                                <option value="{{ $meter->meter_number }}"
-                                    @selected(old('meter_number') === $meter->meter_number)>
+                            @foreach ($meters as $meter)
 
+                                <option
+                                    value="{{ $meter->meter_number }}"
+                                    @selected(old('meter_number') === $meter->meter_number)
+                                >
                                     {{ $meter->meter_number }}
-                                    —
+                                    &mdash;
                                     {{ trim($meter->first_name . ' ' . $meter->last_name) }}
 
-                                    @if($meter->establishment_name)
+                                    @if ($meter->establishment_name)
                                         ({{ $meter->establishment_name }})
                                     @endif
 
                                 </option>
+
                             @endforeach
 
                         </select>
 
                         @error('meter_number')
-                            <p class="mt-1 text-sm text-red-600">
+
+                            <p class="mt-1 text-xs text-red-600">
                                 {{ $message }}
                             </p>
+
                         @enderror
+
                     </div>
 
+                    {{-- Issue Type --}}
                     <div>
-                        <label class="block text-sm font-medium mb-2">
+
+                        <label for="issue_type" class="aq-label">
                             Issue Type
+                            <span class="text-red-500">*</span>
                         </label>
 
-                        <select name="issue_type"
-                                required
-                                class="w-full rounded-lg border-gray-300">
+                        <select
+                            name="issue_type"
+                            id="issue_type"
+                            required
+                            class="aq-input mt-1"
+                        >
 
                             <option value="">Select issue type</option>
 
-                            @foreach($issueTypes as $type)
-                                <option value="{{ $type }}"
-                                    @selected(old('issue_type') === $type)>
+                            @foreach ($issueTypes as $type)
 
+                                <option
+                                    value="{{ $type }}"
+                                    @selected(old('issue_type') === $type)
+                                >
                                     {{ ucwords(strtolower(str_replace('_', ' ', $type))) }}
-
                                 </option>
+
                             @endforeach
 
                         </select>
 
                         @error('issue_type')
-                            <p class="mt-1 text-sm text-red-600">
+
+                            <p class="mt-1 text-xs text-red-600">
                                 {{ $message }}
                             </p>
+
                         @enderror
+
                     </div>
 
+                    {{-- Date Reported --}}
                     <div>
-                        <label class="block text-sm font-medium mb-2">
+
+                        <label for="reported_at" class="aq-label">
                             Date Reported
+                            <span class="text-red-500">*</span>
                         </label>
 
-                        <input type="date"
-                               name="reported_at"
-                               value="{{ old('reported_at', now('Asia/Manila')->toDateString()) }}"
-                               max="{{ now('Asia/Manila')->toDateString() }}"
-                               required
-                               class="w-full rounded-lg border-gray-300">
+                        <input
+                            type="date"
+                            id="reported_at"
+                            name="reported_at"
+                            value="{{ old('reported_at', now('Asia/Manila')->toDateString()) }}"
+                            max="{{ now('Asia/Manila')->toDateString() }}"
+                            required
+                            class="aq-input mt-1"
+                        >
 
                         @error('reported_at')
-                            <p class="mt-1 text-sm text-red-600">
+
+                            <p class="mt-1 text-xs text-red-600">
                                 {{ $message }}
                             </p>
+
                         @enderror
+
                     </div>
 
-                    <div>
-                        <label class="block text-sm font-medium mb-2">
+                    {{-- Issue Description --}}
+                    <div class="sm:col-span-2 xl:col-span-3">
+
+                        <label for="description" class="aq-label">
                             Issue Description
+                            <span class="text-red-500">*</span>
                         </label>
 
-                        <textarea name="description"
-                                  rows="5"
-                                  maxlength="5000"
-                                  required
-                                  class="w-full rounded-lg border-gray-300"
-                                  placeholder="Describe the problem observed with the meter or water service.">{{ old('description') }}</textarea>
+                        <textarea
+                            name="description"
+                            id="description"
+                            rows="3"
+                            maxlength="5000"
+                            required
+                            placeholder="Describe the problem observed with the meter or water service."
+                            class="aq-input mt-1"
+                        >{{ old('description') }}</textarea>
 
                         @error('description')
-                            <p class="mt-1 text-sm text-red-600">
+
+                            <p class="mt-1 text-xs text-red-600">
                                 {{ $message }}
                             </p>
+
                         @enderror
-                    </div>
-
-                    <div class="flex justify-end gap-3">
-
-                        <a href="{{ route('meter-issues.index') }}"
-                           class="px-4 py-2 bg-gray-200 rounded-lg hover:bg-gray-300">
-                            Cancel
-                        </a>
-
-                        <button type="submit"
-                                class="px-5 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
-                            Submit Report
-                        </button>
 
                     </div>
 
-                </form>
+                </div>
+
+            </x-card>
+
+            {{-- Form actions --}}
+            <div class="flex flex-col-reverse justify-end gap-2 sm:flex-row">
+
+                <a
+                    href="{{ route('meter-issues.index') }}"
+                    class="aq-button-secondary"
+                >
+                    Cancel
+                </a>
+
+                <button
+                    type="submit"
+                    class="aq-button-primary"
+                >
+                    Submit Report
+                </button>
 
             </div>
-        </div>
+
+        </form>
+
     </div>
+
 </x-app-layout>

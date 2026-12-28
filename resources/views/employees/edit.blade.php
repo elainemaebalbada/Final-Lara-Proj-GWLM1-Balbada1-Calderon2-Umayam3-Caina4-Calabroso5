@@ -7,7 +7,7 @@
         $temporaryPasswordEmployee = session()->pull('temporary_password_employee');
     @endphp
 
-    <div class="space-y-4">
+    <div class="aq-employee-manage">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
                 <h1 class="aq-page-title">Manage Employee</h1>
@@ -63,7 +63,7 @@
         @endif
 
         {{-- Employee account summary --}}
-        <section class="aq-card p-4 sm:p-5">
+        <section class="aq-card aq-manage-summary">
             <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div class="min-w-0">
                     <p class="text-xs font-medium tracking-wide text-slate-500">{{ $employee->employee_number }}</p>
@@ -103,11 +103,13 @@
         </section>
 
         {{-- Personal information --}}
-        <section class="aq-card p-4 sm:p-5">
-            <h2 class="text-base font-semibold text-slate-900">Personal Information</h2>
-            <p class="mt-1 text-xs leading-5 text-slate-500">Update the employee's official personal and contact details.</p>
+        <section class="aq-card aq-manage-panel overflow-hidden">
+            <div class="border-b border-slate-200 px-4 py-3 sm:px-5 aq-manage-panel-heading">
+                <h2 class="text-base font-semibold text-slate-900">Personal Information</h2>
+                <p class="mt-1 text-xs leading-5 text-slate-500">Update the employee's official personal and contact details.</p>
+            </div>
 
-            <form method="POST" action="{{ route('users.update', $employee) }}" class="mt-4 space-y-4">
+            <form method="POST" action="{{ route('users.update', $employee) }}" class="aq-employee-form">
                 @csrf
                 @method('PATCH')
 
@@ -174,16 +176,18 @@
         </section>
 
         {{-- Role and designation management --}}
-        <section class="aq-card p-4 sm:p-5">
-            <h2 class="text-base font-semibold text-slate-900">Role and Designation</h2>
-            <p class="mt-1 text-xs leading-5 text-slate-500">Manage the employee's authorized system responsibilities.</p>
+        <section class="aq-card aq-manage-panel overflow-hidden">
+            <div class="border-b border-slate-200 px-4 py-3 sm:px-5 aq-manage-panel-heading">
+                <h2 class="text-base font-semibold text-slate-900">Role and Designation</h2>
+                <p class="mt-1 text-xs leading-5 text-slate-500">Manage the employee's authorized system responsibilities.</p>
+            </div>
 
             @if ($isOwnAccount)
                 <div class="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-4 text-xs leading-5 text-blue-800">
                     You cannot modify your own role or designation. Another authorized administrator must perform this action.
                 </div>
             @else
-                <form method="POST" action="{{ route('users.role.update', $employee) }}" class="mt-4 space-y-4"
+                <form method="POST" action="{{ route('users.role.update', $employee) }}" class="aq-employee-form"
                       x-data="{ role: @js(old('role', $employee->role?->value ?? 'STAFF')) }"
                       @submit="if (!window.confirm('Confirm the employee role and designation change?')) $event.preventDefault()">
                     @csrf
@@ -235,110 +239,116 @@
             @endif
         </section>
 
-        {{-- Account status management --}}
-        <section class="aq-card p-4 sm:p-5">
-            <h2 class="text-base font-semibold text-slate-900">Account Status</h2>
-            <p class="mt-1 text-xs leading-5 text-slate-500">Control whether the employee may access AQUORA.</p>
+        <div class="aq-manage-security-grid">
+            {{-- Account status management --}}
+            <section class="aq-card aq-manage-panel overflow-hidden">
+            <div class="border-b border-slate-200 px-4 py-3 sm:px-5 aq-manage-panel-heading">
+                    <h2 class="text-base font-semibold text-slate-900">Account Status</h2>
+                    <p class="mt-1 text-xs leading-5 text-slate-500">Control whether the employee may access AQUORA.</p>
+            </div>
 
-            @if ($isOwnAccount)
-                <div class="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-4 text-xs leading-5 text-blue-800">
-                    You cannot deactivate your own account.
-                </div>
-            @else
-                <form method="POST"
-                      action="{{ $employee->isActive() ? route('users.deactivate', $employee) : route('users.activate', $employee) }}"
-                      class="mt-4 space-y-4" x-data
-                      @submit="if (!window.confirm('Confirm this employee account status change?')) $event.preventDefault()">
-                    @csrf
-                    @method('PATCH')
-
-                    @if ($employee->isActive())
-                        <div class="rounded-lg border border-red-200 bg-red-50 p-4">
-                            <p class="text-xs font-semibold text-red-800">Deactivate Employee Account</p>
-                            <p class="mt-1 text-xs leading-5 text-red-700">
-                                The employee will no longer be permitted to sign in. Existing database sessions will be invalidated.
-                                Historical records will be preserved.
-                            </p>
-                        </div>
-                    @else
-                        <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-4">
-                            <p class="text-xs font-semibold text-emerald-800">Reactivate Employee Account</p>
-                            <p class="mt-1 text-xs leading-5 text-emerald-700">
-                                Restore account access according to the employee's existing role and designation.
-                            </p>
-                        </div>
-                    @endif
-
-                    <div>
-                        <label for="status_reason" class="aq-label mb-1.5 block">Reason for Status Change <span class="text-red-600">*</span></label>
-                        <textarea id="status_reason" name="reason" rows="3" maxlength="2000"
-                                  class="aq-input w-full"
-                                  placeholder="Explain why the account status must be changed." required></textarea>
+                @if ($isOwnAccount)
+                    <div class="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-4 text-xs leading-5 text-blue-800">
+                        You cannot deactivate your own account.
                     </div>
+                @else
+                    <form method="POST"
+                          action="{{ $employee->isActive() ? route('users.deactivate', $employee) : route('users.activate', $employee) }}"
+                          class="aq-employee-form" x-data
+                          @submit="if (!window.confirm('Confirm this employee account status change?')) $event.preventDefault()">
+                        @csrf
+                        @method('PATCH')
 
-                    <div class="flex justify-end border-t border-slate-100 pt-4">
                         @if ($employee->isActive())
-                            <button type="submit" class="aq-button-danger min-h-[42px]">Deactivate Account</button>
+                            <div class="rounded-lg border border-red-200 bg-red-50 p-4">
+                                <p class="text-xs font-semibold text-red-800">Deactivate Employee Account</p>
+                                <p class="mt-1 text-xs leading-5 text-red-700">
+                                    The employee will no longer be permitted to sign in. Existing database sessions will be invalidated.
+                                    Historical records will be preserved.
+                                </p>
+                            </div>
                         @else
-                            <button type="submit" class="aq-button-primary min-h-[42px]">Activate Account</button>
+                            <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+                                <p class="text-xs font-semibold text-emerald-800">Reactivate Employee Account</p>
+                                <p class="mt-1 text-xs leading-5 text-emerald-700">
+                                    Restore account access according to the employee's existing role and designation.
+                                </p>
+                            </div>
                         @endif
+
+                        <div>
+                            <label for="status_reason" class="aq-label mb-1.5 block">Reason for Status Change <span class="text-red-600">*</span></label>
+                            <textarea id="status_reason" name="reason" rows="3" maxlength="2000"
+                                      class="aq-input w-full"
+                                      placeholder="Explain why the account status must be changed." required></textarea>
+                        </div>
+
+                        <div class="flex justify-end border-t border-slate-100 pt-4">
+                            @if ($employee->isActive())
+                                <button type="submit" class="aq-button-danger min-h-[42px]">Deactivate Account</button>
+                            @else
+                                <button type="submit" class="aq-button-primary min-h-[42px]">Activate Account</button>
+                            @endif
+                        </div>
+                    </form>
+                @endif
+            </section>
+
+            {{-- Password administration --}}
+            <section class="aq-card aq-manage-panel overflow-hidden">
+            <div class="border-b border-slate-200 px-4 py-3 sm:px-5 aq-manage-panel-heading">
+                    <h2 class="text-base font-semibold text-slate-900">Password Administration</h2>
+                    <p class="mt-1 text-xs leading-5 text-slate-500">
+                        Issue a new temporary password when an employee requires account recovery.
+                    </p>
+            </div>
+
+                @if ($isOwnAccount)
+                    <div class="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-4 text-xs leading-5 text-blue-800">
+                        <p>Use your personal account settings to change your own password.</p>
+                        <a href="{{ route('profile.edit') }}"
+                           class="mt-3 inline-flex text-xs font-semibold underline underline-offset-2">
+                            Open Account Settings
+                        </a>
                     </div>
-                </form>
-            @endif
-        </section>
-
-        {{-- Password administration --}}
-        <section class="aq-card p-4 sm:p-5">
-            <h2 class="text-base font-semibold text-slate-900">Password Administration</h2>
-            <p class="mt-1 text-xs leading-5 text-slate-500">
-                Issue a new temporary password when an employee requires account recovery.
-            </p>
-
-            @if ($isOwnAccount)
-                <div class="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-4 text-xs leading-5 text-blue-800">
-                    <p>Use your personal account settings to change your own password.</p>
-                    <a href="{{ route('profile.edit') }}"
-                       class="mt-3 inline-flex text-xs font-semibold underline underline-offset-2">
-                        Open Account Settings
-                    </a>
-                </div>
-            @elseif (! $employee->isActive())
-                <div class="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs leading-5 text-amber-800">
-                    Reactivate this employee account before issuing a new temporary password.
-                </div>
-            @else
-                <form method="POST" action="{{ route('users.reset-password', $employee) }}"
-                      class="mt-4 space-y-4" x-data="{ submitting: false }"
-                      @submit="if (!window.confirm('Reset this employee password? The current password will become invalid.')) { $event.preventDefault() } else { submitting = true }">
-                    @csrf
-
-                    <div class="rounded-lg border border-amber-200 bg-amber-50 p-4">
-                        <p class="text-xs font-semibold text-amber-900">Password Reset Notice</p>
-                        <p class="mt-1 text-xs leading-5 text-amber-800">
-                            AQUORA will generate a new temporary password, invalidate the previous password, revoke existing database sessions,
-                            and require the employee to change their password upon their next login.
-                        </p>
+                @elseif (! $employee->isActive())
+                    <div class="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs leading-5 text-amber-800">
+                        Reactivate this employee account before issuing a new temporary password.
                     </div>
+                @else
+                    <form method="POST" action="{{ route('users.reset-password', $employee) }}"
+                          class="aq-employee-form" x-data="{ submitting: false }"
+                          @submit="if (!window.confirm('Reset this employee password? The current password will become invalid.')) { $event.preventDefault() } else { submitting = true }">
+                        @csrf
 
-                    <div>
-                        <label for="password_reason" class="aq-label mb-1.5 block">Reason for Password Reset <span class="text-red-600">*</span></label>
-                        <textarea id="password_reason" name="reason" rows="3" maxlength="2000"
-                                  class="aq-input w-full"
-                                  placeholder="Explain why a new temporary password is required." required></textarea>
-                    </div>
+                        <div class="rounded-lg border border-amber-200 bg-amber-50 p-4">
+                            <p class="text-xs font-semibold text-amber-900">Password Reset Notice</p>
+                            <p class="mt-1 text-xs leading-5 text-amber-800">
+                                AQUORA will generate a new temporary password, invalidate the previous password, revoke existing database sessions,
+                                and require the employee to change their password upon their next login.
+                            </p>
+                        </div>
 
-                    <div class="flex justify-end border-t border-slate-100 pt-4">
-                        <button type="submit"
-                                class="aq-button-danger disabled:cursor-not-allowed disabled:opacity-50 min-h-[42px]"
-                                :disabled="submitting">
-                            <span x-text="submitting ? 'Resetting Password...' : 'Generate Temporary Password'">
-                                Generate Temporary Password
-                            </span>
-                        </button>
-                    </div>
-                </form>
-            @endif
-        </section>
+                        <div>
+                            <label for="password_reason" class="aq-label mb-1.5 block">Reason for Password Reset <span class="text-red-600">*</span></label>
+                            <textarea id="password_reason" name="reason" rows="3" maxlength="2000"
+                                      class="aq-input w-full"
+                                      placeholder="Explain why a new temporary password is required." required></textarea>
+                        </div>
+
+                        <div class="flex justify-end border-t border-slate-100 pt-4">
+                            <button type="submit"
+                                    class="aq-button-danger disabled:cursor-not-allowed disabled:opacity-50 min-h-[42px]"
+                                    :disabled="submitting">
+                                <span x-text="submitting ? 'Resetting Password...' : 'Generate Temporary Password'">
+                                    Generate Temporary Password
+                                </span>
+                            </button>
+                        </div>
+                    </form>
+                @endif
+            </section>
+        </div>
 
         {{-- Historical record protection --}}
         <div class="rounded-lg border border-slate-200 bg-slate-50 p-4">

@@ -1,63 +1,116 @@
 <x-app-layout>
 
-    <div class="space-y-6">
+    @push('styles')
+        <style>
+            .aq-service-registration .aq-registration-card {
+                border: 1px solid #9fbfb9;
+            }
 
-        {{-- ========================================== --}}
-        {{-- PAGE HEADING --}}
-        {{-- ========================================== --}}
+            .aq-service-registration .aq-registration-card > div:first-child {
+                background-color: #cce5e0;
+                border-bottom: 1px solid #b8d4ce;
+            }
 
+            .aq-service-registration .aq-label {
+                display: block;
+                font-size: 12px;
+                line-height: 17px;
+            }
+
+            .aq-service-registration .aq-input {
+                width: 100%;
+                min-height: 36px;
+                padding: 7px 11px;
+                font-size: 13px;
+                line-height: 20px;
+                border-radius: 7px;
+            }
+
+            .aq-service-registration textarea.aq-input {
+                min-height: 64px;
+                resize: vertical;
+            }
+
+            .aq-service-registration .aq-button-primary,
+            .aq-service-registration .aq-button-secondary {
+                min-height: 36px;
+                padding: 7px 12px;
+                font-size: 12px;
+                line-height: 20px;
+            }
+
+            @media (max-width: 639px) {
+                .aq-service-registration .aq-input,
+                .aq-service-registration .aq-button-primary,
+                .aq-service-registration .aq-button-secondary {
+                    min-height: 44px;
+                }
+
+                .aq-service-registration .aq-input {
+                    font-size: 16px;
+                }
+            }
+        </style>
+    @endpush
+
+    <div class="aq-service-registration space-y-4">
+
+        {{-- Page heading --}}
         <x-page-heading
             title="Register Service Connection"
             description="Register a new water service connection."
-        />
+        >
 
+            <x-slot name="actions">
 
-        {{-- ========================================== --}}
-        {{-- BACK BUTTON --}}
-        {{-- ========================================== --}}
+                <a
+                    href="{{ route('service-connections.index') }}"
+                    class="aq-button-secondary inline-flex items-center gap-2"
+                >
+                    <svg
+                        class="h-4 w-4"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        aria-hidden="true"
+                    >
+                        <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            d="M15 19l-7-7 7-7"
+                        />
+                    </svg>
 
-        <div>
-            <a
-                href="{{ route('service-connections.index') }}"
-                class="inline-flex items-center gap-2 text-sm font-semibold
-                       text-aquora-700 hover:text-aquora-900"
-            >
-                ← Back to Service Connections
-            </a>
-        </div>
+                    Back to Service Connections
+                </a>
 
+            </x-slot>
 
-        {{-- ========================================== --}}
-        {{-- REGISTRATION FORM --}}
-        {{-- ========================================== --}}
+        </x-page-heading>
 
+        {{-- Registration form --}}
         <form
             method="POST"
             action="{{ route('service-connections.store') }}"
-            class="space-y-6"
+            class="space-y-4"
         >
 
             @csrf
 
-
-            {{-- ========================================== --}}
-            {{-- SERVICE CONNECTION INFORMATION --}}
-            {{-- ========================================== --}}
-
+            {{-- Service connection information --}}
             <x-card
                 title="Service Connection Information"
                 description="Enter the connection number and location information."
+                class="aq-registration-card overflow-hidden"
             >
 
-                <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
 
                     {{-- Connection Number --}}
                     <div>
 
-                        <label
-                            for="connection_number"
-                            class="block text-sm font-medium text-slate-700"
-                        >
+                        <label for="connection_number" class="aq-label">
                             Connection Number
                             <span class="text-red-500">*</span>
                         </label>
@@ -75,26 +128,21 @@
                         >
 
                         @error('connection_number')
-                            <p class="mt-1 text-sm text-red-600">
+                            <p class="mt-1 text-xs text-red-600">
                                 {{ $message }}
                             </p>
                         @enderror
 
                         <p class="mt-1 text-xs text-slate-500">
-                            Enter a unique connection number.
-                            Letters, numbers, and hyphens are allowed.
+                            Unique number. Letters, numbers, and hyphens are allowed.
                         </p>
 
                     </div>
 
-
                     {{-- Barangay --}}
                     <div>
 
-                        <label
-                            for="barangay"
-                            class="block text-sm font-medium text-slate-700"
-                        >
+                        <label for="barangay" class="aq-label">
                             Barangay
                             <span class="text-red-500">*</span>
                         </label>
@@ -111,55 +159,17 @@
                         >
 
                         @error('barangay')
-                            <p class="mt-1 text-sm text-red-600">
+                            <p class="mt-1 text-xs text-red-600">
                                 {{ $message }}
                             </p>
                         @enderror
 
                     </div>
-
-
-                    {{-- Service Address --}}
-                    <div class="sm:col-span-2">
-
-                        <label
-                            for="service_address"
-                            class="block text-sm font-medium text-slate-700"
-                        >
-                            Service Address
-                            <span class="text-red-500">*</span>
-                        </label>
-
-                        <textarea
-                            id="service_address"
-                            name="service_address"
-                            rows="3"
-                            maxlength="1000"
-                            required
-                            placeholder="Enter complete service address"
-                            class="aq-input mt-1"
-                        >{{ old('service_address') }}</textarea>
-
-                        @error('service_address')
-                            <p class="mt-1 text-sm text-red-600">
-                                {{ $message }}
-                            </p>
-                        @enderror
-
-                        <p class="mt-1 text-xs text-slate-500">
-                            Provide the complete location of the water service connection.
-                        </p>
-
-                    </div>
-
 
                     {{-- Connection Date --}}
                     <div>
 
-                        <label
-                            for="connection_date"
-                            class="block text-sm font-medium text-slate-700"
-                        >
+                        <label for="connection_date" class="aq-label">
                             Connection Date
                             <span class="text-red-500">*</span>
                         </label>
@@ -175,7 +185,7 @@
                         >
 
                         @error('connection_date')
-                            <p class="mt-1 text-sm text-red-600">
+                            <p class="mt-1 text-xs text-red-600">
                                 {{ $message }}
                             </p>
                         @enderror
@@ -186,30 +196,57 @@
 
                     </div>
 
+                    {{-- Service Address --}}
+                    <div class="sm:col-span-2 xl:col-span-3">
+
+                        <label for="service_address" class="aq-label">
+                            Service Address
+                            <span class="text-red-500">*</span>
+                        </label>
+
+                        <textarea
+                            id="service_address"
+                            name="service_address"
+                            rows="2"
+                            maxlength="1000"
+                            required
+                            placeholder="Enter complete service address"
+                            class="aq-input mt-1"
+                        >{{ old('service_address') }}</textarea>
+
+                        @error('service_address')
+                            <p class="mt-1 text-xs text-red-600">
+                                {{ $message }}
+                            </p>
+                        @enderror
+
+                        <p class="mt-1 text-xs text-slate-500">
+                            Provide the complete location of the water service connection.
+                        </p>
+
+                    </div>
+
                 </div>
 
             </x-card>
 
-
-            {{-- ========================================== --}}
-            {{-- AUTOMATIC REGISTRATION INFORMATION --}}
-            {{-- ========================================== --}}
-
+            {{-- Automatic registration information --}}
             <x-card
                 title="Registration Information"
                 description="The following information will be assigned automatically."
+                class="aq-registration-card overflow-hidden"
             >
 
-                <div class="grid grid-cols-1 gap-6 sm:grid-cols-3">
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
 
                     {{-- Initial Status --}}
-                    <div>
+                    <div class="rounded-lg border border-slate-200 bg-slate-50/50 p-3">
 
-                        <p class="text-sm text-slate-500">
+                        <p class="text-xs text-slate-500">
                             Initial Connection Status
                         </p>
 
-                        <div class="mt-2">
+                        <div class="mt-1.5">
                             <x-status-badge status="ACTIVE" />
                         </div>
 
@@ -219,15 +256,14 @@
 
                     </div>
 
-
                     {{-- Ownership Version --}}
-                    <div>
+                    <div class="rounded-lg border border-slate-200 bg-slate-50/50 p-3">
 
-                        <p class="text-sm text-slate-500">
+                        <p class="text-xs text-slate-500">
                             Initial Ownership Version
                         </p>
 
-                        <p class="mt-2 font-semibold text-slate-900">
+                        <p class="mt-1.5 text-sm font-semibold text-slate-900">
                             1
                         </p>
 
@@ -237,15 +273,14 @@
 
                     </div>
 
-
                     {{-- Registered By --}}
-                    <div>
+                    <div class="rounded-lg border border-slate-200 bg-slate-50/50 p-3">
 
-                        <p class="text-sm text-slate-500">
+                        <p class="text-xs text-slate-500">
                             Registered By
                         </p>
 
-                        <p class="mt-2 font-semibold text-slate-900">
+                        <p class="mt-1.5 break-words text-sm font-semibold text-slate-900">
                             {{ auth()->user()->full_name }}
                         </p>
 
@@ -259,29 +294,19 @@
 
             </x-card>
 
-
-            {{-- ========================================== --}}
-            {{-- FORM ACTIONS --}}
-            {{-- ========================================== --}}
-
-            <div class="flex flex-col-reverse justify-end gap-3 sm:flex-row">
+            {{-- Form actions --}}
+            <div class="flex flex-col-reverse justify-end gap-2 sm:flex-row">
 
                 <a
                     href="{{ route('service-connections.index') }}"
-                    class="inline-flex items-center justify-center rounded-lg
-                           border border-slate-300 px-5 py-2.5
-                           text-sm font-semibold text-slate-700
-                           hover:bg-slate-50"
+                    class="aq-button-secondary"
                 >
                     Cancel
                 </a>
 
                 <button
                     type="submit"
-                    class="inline-flex items-center justify-center rounded-lg
-                           bg-aquora-700 px-5 py-2.5
-                           text-sm font-semibold text-white
-                           hover:bg-aquora-800"
+                    class="aq-button-primary"
                 >
                     Register Service Connection
                 </button>

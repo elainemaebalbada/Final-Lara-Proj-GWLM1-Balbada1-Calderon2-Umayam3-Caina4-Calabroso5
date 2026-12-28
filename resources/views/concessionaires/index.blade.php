@@ -1,383 +1,285 @@
 <x-app-layout>
+    @push('styles')
+        <style>
+            @container (min-width: 540px) {
+                .aq-filters.aq-filters--concessionaires .aq-filter-actions {
+                    grid-column: span 2;
+                }
+            }
 
-    <div class="space-y-6">
+            @container (min-width: 720px) {
+                .aq-filters.aq-filters--concessionaires {
+                    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+                }
 
-        {{-- ========================================== --}}
-        {{-- PAGE HEADING --}}
-        {{-- ========================================== --}}
+                .aq-filters.aq-filters--concessionaires .aq-filter-actions {
+                    grid-column: auto;
+                }
+            }
+        </style>
+    @endpush
+
+    <div class="space-y-4">
 
         <x-page-heading
             title="Concessionaires"
             description="Manage registered water service customers and their meter information."
         />
 
+        <section class="aq-card overflow-hidden">
 
-        {{-- ========================================== --}}
-        {{-- CONCESSIONAIRE RECORDS --}}
-        {{-- ========================================== --}}
+            {{-- Records header and registration action --}}
+            <div class="flex flex-col gap-2 border-b border-slate-200
+                        px-4 py-3 sm:flex-row sm:items-center
+                        sm:justify-between sm:px-5">
 
-        <x-card
-            title="Concessionaire Records"
-            description="Search, filter, sort, and view registered concessionaires."
-        >
-
-            {{-- ========================================== --}}
-            {{-- SEARCH AND FILTER FORM --}}
-            {{-- ========================================== --}}
-
-            <form
-                method="GET"
-                action="{{ route('concessionaires.index') }}"
-                class="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
-            >
-
-                {{-- Search --}}
-                <div class="sm:col-span-2">
-
-                    <label
-                        for="search"
-                        class="text-sm font-medium text-slate-700"
-                    >
-                        Search
-                    </label>
-
-                    <input
-                        id="search"
-                        type="text"
-                        name="search"
-                        value="{{ $search }}"
-                        placeholder="Meter number, customer or connection..."
-                        class="aq-input mt-1"
-                    >
-
-                </div>
-
-
-                {{-- Meter Status Filter --}}
                 <div>
+                    <h2 class="text-base font-semibold text-slate-900">
+                        Concessionaire Records
+                    </h2>
 
-                    <label
-                        for="status"
-                        class="text-sm font-medium text-slate-700"
-                    >
-                        Meter Status
-                    </label>
-
-                    <select
-                        name="status"
-                        id="status"
-                        class="aq-input mt-1"
-                    >
-
-                        <option value="">All statuses</option>
-
-                        @foreach (\App\Enums\MeterStatus::cases() as $meterStatus)
-
-                            <option
-                                value="{{ $meterStatus->value }}"
-                                @selected($status === $meterStatus->value)
-                            >
-                                {{ $meterStatus->label() }}
-                            </option>
-
-                        @endforeach
-
-                    </select>
-
+                    <p class="mt-1 text-xs text-slate-500">
+                        @if ($concessionaires->total() > 0)
+                            Showing {{ $concessionaires->firstItem() ?? 0 }}
+                            –{{ $concessionaires->lastItem() ?? 0 }}
+                            of {{ number_format($concessionaires->total()) }} records
+                        @else
+                            No registered concessionaires to display.
+                        @endif
+                    </p>
                 </div>
 
-
-                {{-- Search and Reset Buttons --}}
-                <div class="flex items-end gap-2">
-
-                    <button
-                        type="submit"
-                        class="rounded-lg bg-aquora-700 px-4 py-2.5
-                               text-sm font-semibold text-white
-                               hover:bg-aquora-800"
-                    >
-                        Search
-                    </button>
-
-                    <a
-                        href="{{ route('concessionaires.index') }}"
-                        class="rounded-lg border border-slate-300
-                               px-4 py-2.5 text-sm font-semibold
-                               text-slate-700 hover:bg-slate-50"
-                    >
-                        Reset
-                    </a>
-
-                </div>
-
-            </form>
-
-
-            {{-- ========================================== --}}
-            {{-- REGISTER BUTTON --}}
-            {{-- ========================================== --}}
-
-            @if (auth()->user()->isAdmin())
-
-                <div class="mb-5 flex justify-end">
-
+                @if (auth()->user()->isAdmin())
                     <a
                         href="{{ route('concessionaires.create') }}"
-                        class="rounded-lg bg-aquora-700 px-4 py-2.5
-                               text-sm font-semibold text-white
-                               hover:bg-aquora-800"
+                        class="aq-button-primary !min-h-[36px] !px-3
+                               !py-2 !text-xs whitespace-nowrap"
                     >
                         + Register Concessionaire
                     </a>
+                @endif
 
-                </div>
+            </div>
 
-            @endif
+            {{-- Compact search and filters --}}
+            <x-compact-filters>
 
+                <form
+                    method="GET"
+                    action="{{ route('concessionaires.index') }}"
+                    class="aq-filters aq-filters--concessionaires"
+                >
 
-            {{-- ========================================== --}}
-            {{-- CONCESSIONAIRE TABLE --}}
-            {{-- ========================================== --}}
+                    <div>
+                        <label for="search" class="aq-label">
+                            Search
+                        </label>
 
+                        <input
+                            id="search"
+                            type="text"
+                            name="search"
+                            value="{{ $search }}"
+                            placeholder="Meter number, customer or connection..."
+                            class="aq-input w-full"
+                        >
+                    </div>
+
+                    <div>
+                        <label for="status" class="aq-label">
+                            Meter Status
+                        </label>
+
+                        <select
+                            id="status"
+                            name="status"
+                            class="aq-input w-full"
+                        >
+                            <option value="">All statuses</option>
+
+                            @foreach (\App\Enums\MeterStatus::cases() as $meterStatus)
+                                <option
+                                    value="{{ $meterStatus->value }}"
+                                    @selected($status === $meterStatus->value)
+                                >
+                                    {{ $meterStatus->label() }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="aq-filter-actions">
+
+                        <button
+                            type="submit"
+                            class="aq-button-primary"
+                        >
+                            Search
+                        </button>
+
+                        <a
+                            href="{{ route('concessionaires.index') }}"
+                            class="aq-button-secondary"
+                        >
+                            Reset
+                        </a>
+
+                    </div>
+
+                </form>
+
+            </x-compact-filters>
+
+            {{-- Concessionaire records --}}
             <div class="overflow-x-auto">
 
-                <table class="w-full text-left text-sm">
+                @php
+                    $columns = [
+                        ['label' => 'Meter Number', 'sort' => 'meter_number'],
+                        ['label' => 'Concessionaire', 'sort' => 'last_name'],
+                        ['label' => 'Service Connection', 'sort' => null],
+                        ['label' => 'Classification', 'sort' => null],
+                        ['label' => 'Installation Date', 'sort' => 'installation_date'],
+                        ['label' => 'Status', 'sort' => 'status'],
+                    ];
+                @endphp
 
-                    {{-- TABLE HEADER --}}
-                    <thead class="border-b bg-slate-50
-                                  text-xs uppercase text-slate-500">
+                <table class="aq-table w-full text-left text-sm">
+
+                    <thead class="border-y border-slate-200 bg-slate-50
+                                  text-xs uppercase text-slate-600">
 
                         <tr>
+                            @foreach ($columns as $column)
 
-                            {{-- Meter Number --}}
-                            <th class="px-4 py-3 whitespace-nowrap">
-
-                                <a
-                                    href="{{ route('concessionaires.index', array_merge(request()->query(), [
-                                        'sort' => 'meter_number',
-                                        'direction' => $sort === 'meter_number' && $direction === 'asc' ? 'desc' : 'asc',
-                                    ])) }}"
-                                    class="inline-flex items-center gap-1 hover:text-aquora-700"
+                                <th
+                                    scope="col"
+                                    class="whitespace-nowrap px-4 py-3"
+                                    @if ($column['sort'] && $sort === $column['sort'])
+                                        aria-sort="{{ $direction === 'asc' ? 'ascending' : 'descending' }}"
+                                    @endif
                                 >
-                                    Meter Number
 
-                                    @if ($sort === 'meter_number')
-                                        <span>
-                                            {{ $direction === 'asc' ? '↑' : '↓' }}
-                                        </span>
+                                    @if ($column['sort'])
+                                        <a
+                                            href="{{ route('concessionaires.index', array_merge(request()->query(), [
+                                                'sort' => $column['sort'],
+                                                'direction' => $sort === $column['sort'] && $direction === 'asc'
+                                                    ? 'desc'
+                                                    : 'asc',
+                                            ])) }}"
+                                            class="inline-flex items-center gap-1 hover:text-aquora-700"
+                                        >
+                                            {{ $column['label'] }}
+
+                                            @if ($sort === $column['sort'])
+                                                <span aria-hidden="true">
+                                                    @if ($direction === 'asc')
+                                                        &#8593;
+                                                    @else
+                                                        &#8595;
+                                                    @endif
+                                                </span>
+                                            @endif
+                                        </a>
+                                    @else
+                                        {{ $column['label'] }}
                                     @endif
 
-                                </a>
+                                </th>
 
-                            </th>
+                            @endforeach
 
-
-                            {{-- Concessionaire Name --}}
-                            <th class="px-4 py-3 whitespace-nowrap">
-
-                                <a
-                                    href="{{ route('concessionaires.index', array_merge(request()->query(), [
-                                        'sort' => 'last_name',
-                                        'direction' => $sort === 'last_name' && $direction === 'asc' ? 'desc' : 'asc',
-                                    ])) }}"
-                                    class="inline-flex items-center gap-1 hover:text-aquora-700"
-                                >
-                                    Concessionaire
-
-                                    @if ($sort === 'last_name')
-                                        <span>
-                                            {{ $direction === 'asc' ? '↑' : '↓' }}
-                                        </span>
-                                    @endif
-
-                                </a>
-
-                            </th>
-
-
-                            {{-- Service Connection --}}
-                            <th class="px-4 py-3 whitespace-nowrap">
-                                Service Connection
-                            </th>
-
-
-                            {{-- Classification --}}
-                            <th class="px-4 py-3 whitespace-nowrap">
-                                Classification
-                            </th>
-
-
-                            {{-- Installation Date --}}
-                            <th class="px-4 py-3 whitespace-nowrap">
-
-                                <a
-                                    href="{{ route('concessionaires.index', array_merge(request()->query(), [
-                                        'sort' => 'installation_date',
-                                        'direction' => $sort === 'installation_date' && $direction === 'asc' ? 'desc' : 'asc',
-                                    ])) }}"
-                                    class="inline-flex items-center gap-1 hover:text-aquora-700"
-                                >
-                                    Installation Date
-
-                                    @if ($sort === 'installation_date')
-                                        <span>
-                                            {{ $direction === 'asc' ? '↑' : '↓' }}
-                                        </span>
-                                    @endif
-
-                                </a>
-
-                            </th>
-
-
-                            {{-- Status --}}
-                            <th class="px-4 py-3 whitespace-nowrap">
-
-                                <a
-                                    href="{{ route('concessionaires.index', array_merge(request()->query(), [
-                                        'sort' => 'status',
-                                        'direction' => $sort === 'status' && $direction === 'asc' ? 'desc' : 'asc',
-                                    ])) }}"
-                                    class="inline-flex items-center gap-1 hover:text-aquora-700"
-                                >
-                                    Status
-
-                                    @if ($sort === 'status')
-                                        <span>
-                                            {{ $direction === 'asc' ? '↑' : '↓' }}
-                                        </span>
-                                    @endif
-
-                                </a>
-
-                            </th>
-
-
-                            {{-- Action --}}
-                            <th class="px-4 py-3 whitespace-nowrap">
+                            <th
+                                scope="col"
+                                class="whitespace-nowrap px-4 py-3 text-right"
+                            >
                                 Action
                             </th>
-
                         </tr>
 
                     </thead>
 
-
-                    {{-- TABLE BODY --}}
                     <tbody class="divide-y divide-slate-100">
 
                         @forelse ($concessionaires as $concessionaire)
 
                             <tr class="hover:bg-slate-50">
 
-                                {{-- Meter Number --}}
-                                <td class="px-4 py-4 font-semibold whitespace-nowrap">
-
+                                <td class="whitespace-nowrap px-4 py-3 font-semibold">
                                     {{ $concessionaire->meter_number }}
-
                                 </td>
 
-
-                                {{-- Concessionaire Information --}}
-                                <td class="px-4 py-4">
-
-                                    {{ $concessionaire->first_name }}
-
-                                    {{ $concessionaire->middle_name }}
-
-                                    {{ $concessionaire->last_name }}
+                                <td class="px-4 py-3">
+                                    <p class="font-medium text-slate-900">
+                                        {{ $concessionaire->first_name }}
+                                        {{ $concessionaire->middle_name }}
+                                        {{ $concessionaire->last_name }}
+                                    </p>
 
                                     @if ($concessionaire->establishment_name)
-
-                                        <p class="text-xs text-slate-500">
-
+                                        <p class="mt-0.5 text-xs text-slate-500">
                                             {{ $concessionaire->establishment_name }}
-
                                         </p>
-
                                     @endif
-
                                 </td>
 
-
-                                {{-- Service Connection --}}
-                                <td class="px-4 py-4">
-
+                                <td class="px-4 py-3">
                                     {{ $concessionaire->serviceConnection?->connection_number ?? 'N/A' }}
-
                                 </td>
 
-
-                                {{-- Classification --}}
-                                <td class="px-4 py-4">
-
+                                <td class="px-4 py-3">
                                     {{ $concessionaire->classification?->name ?? 'N/A' }}
-
                                 </td>
 
-
-                                {{-- Installation Date --}}
-                                <td class="px-4 py-4 whitespace-nowrap">
-
+                                <td class="whitespace-nowrap px-4 py-3">
                                     {{ $concessionaire->installation_date?->format('M d, Y') ?? 'N/A' }}
-
                                 </td>
 
-
-                                {{-- Meter Status --}}
-                                <td class="px-4 py-4">
-
+                                <td class="px-4 py-3">
                                     <x-status-badge
                                         :status="$concessionaire->status->value"
                                     />
-
                                 </td>
 
-
-                                {{-- View Details --}}
-                                <td class="px-4 py-4">
-
+                                <td class="whitespace-nowrap px-4 py-3 text-right">
                                     <a
                                         href="{{ route('concessionaires.show', $concessionaire->meter_number) }}"
-                                        class="inline-flex items-center rounded-lg border
-                                               border-slate-300 px-3 py-2 text-sm font-medium
-                                               text-slate-700 hover:bg-slate-50"
+                                        class="text-xs font-semibold text-aquora-700
+                                               hover:text-aquora-900 hover:underline"
                                     >
                                         View Details
                                     </a>
-
                                 </td>
 
                             </tr>
 
                         @empty
 
-                            {{-- EMPTY RESULTS --}}
                             <tr>
+                                <td colspan="7" class="px-4 py-7 text-center">
 
-                                <td
-                                    colspan="7"
-                                    class="px-4 py-12 text-center"
-                                >
-
-                                    <p class="font-semibold text-slate-700">
+                                    <p class="text-xs font-semibold text-slate-700">
                                         No concessionaires found.
                                     </p>
 
-                                    <p class="mt-1 text-sm text-slate-500">
-                                        Try changing your search or filter.
-                                    </p>
+                                    @if (filled($search) || filled($status))
 
-                                    <a
-                                        href="{{ route('concessionaires.index') }}"
-                                        class="mt-3 inline-block text-sm font-semibold
-                                               text-aquora-700 hover:text-aquora-900"
-                                    >
-                                        Clear search and filters
-                                    </a>
+                                        <p class="mt-1 text-xs text-slate-500">
+                                            Try changing your search or filter.
+                                        </p>
+
+                                        <a
+                                            href="{{ route('concessionaires.index') }}"
+                                            class="mt-2 inline-block text-xs font-semibold
+                                                   text-aquora-700 hover:text-aquora-900"
+                                        >
+                                            Clear search and filters
+                                        </a>
+
+                                    @endif
 
                                 </td>
-
                             </tr>
 
                         @endforelse
@@ -388,19 +290,16 @@
 
             </div>
 
+            {{-- Pagination only when needed --}}
+            @if ($concessionaires->hasPages())
 
-            {{-- ========================================== --}}
-            {{-- PAGINATION --}}
-            {{-- ========================================== --}}
+                <div class="border-t border-slate-200 px-4 py-3">
+                    {{ $concessionaires->appends(request()->query())->links() }}
+                </div>
 
-            <div class="mt-6">
+            @endif
 
-                {{ $concessionaires->appends(request()->query())->links() }}
-
-            </div>
-
-        </x-card>
+        </section>
 
     </div>
-
 </x-app-layout>

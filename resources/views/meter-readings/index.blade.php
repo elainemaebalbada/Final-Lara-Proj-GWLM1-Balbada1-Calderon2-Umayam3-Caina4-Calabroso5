@@ -1,59 +1,116 @@
 <x-app-layout>
-    <x-slot name="header">
-        <div class="flex justify-between items-center">
-            <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-                Meter Readings
-            </h2>
 
-            @if(auth()->user()->isAdmin() || auth()->user()->isMeterReader())
-                <a href="{{ route('meter-readings.create') }}"
-               class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
-                Record Reading
-            </a>
-            @endif
-        </div>
-    </x-slot>
+    @push('styles')
+        <style>
+            @container (min-width: 540px) {
+                .aq-filters.aq-filters--meter-readings {
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                }
+            }
 
-    <div class="py-8">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            @container (min-width: 900px) {
+                .aq-filters.aq-filters--meter-readings {
+                    grid-template-columns: repeat(4, minmax(0, 1fr));
+                }
+            }
 
-            @if(session('success'))
-                <div class="mb-4 p-4 bg-green-100 text-green-800 rounded-lg">
-                    {{ session('success') }}
+            .aq-meter-readings-table th,
+            .aq-meter-readings-table td {
+                border-right: 1px solid #e2e8f0;
+            }
+
+            .aq-meter-readings-table th:last-child,
+            .aq-meter-readings-table td:last-child {
+                border-right: 0;
+            }
+
+            .aq-meter-readings-table tbody tr {
+                border-bottom: 1px solid #e2e8f0;
+            }
+
+            .aq-meter-readings-table tbody tr:last-child {
+                border-bottom: 0;
+            }
+        </style>
+    @endpush
+
+    <div class="space-y-4">
+
+        <x-page-heading
+            title="Meter Readings"
+            description="Manage recorded meter readings and water consumption."
+        />
+
+        <section class="aq-card overflow-hidden">
+
+            {{-- Records header --}}
+            <div class="flex flex-col gap-2 border-b border-slate-200
+                        bg-[#cce5e0] px-4 py-3 sm:flex-row
+                        sm:items-center sm:justify-between sm:px-5">
+
+                <div>
+                    <h2 class="text-sm font-semibold text-slate-900">
+                        Meter Reading Records
+                    </h2>
+
+                    <p class="mt-0.5 text-xs text-slate-600">
+                        {{ number_format($readings->total()) }}
+                        recorded meter readings
+                    </p>
                 </div>
-            @endif
 
-            <div class="bg-white shadow-sm rounded-lg p-6">
+                @if (auth()->user()->isAdmin() || auth()->user()->isMeterReader())
+                    <a
+                        href="{{ route('meter-readings.create') }}"
+                        class="aq-button-primary !min-h-[36px]
+                               !px-3 !py-2 !text-xs whitespace-nowrap"
+                    >
+                        + Record Reading
+                    </a>
+                @endif
 
-                <form method="GET"
-                      action="{{ route('meter-readings.index') }}"
-                      class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+            </div>
 
-                    <div class="md:col-span-2">
-                        <label class="block text-sm font-medium mb-1">
+            {{-- Search and filters --}}
+            <x-compact-filters>
+
+                <form
+                    method="GET"
+                    action="{{ route('meter-readings.index') }}"
+                    class="aq-filters aq-filters--meter-readings"
+                >
+
+                    {{-- Search --}}
+                    <div>
+                        <label for="search" class="aq-label">
                             Search
                         </label>
 
-                        <input type="text"
-                               name="search"
-                               value="{{ $filters['search'] ?? '' }}"
-                               placeholder="Meter number or concessionaire"
-                               class="w-full rounded-lg border-gray-300">
+                        <input
+                            type="text"
+                            id="search"
+                            name="search"
+                            value="{{ $filters['search'] ?? '' }}"
+                            placeholder="Meter number or concessionaire"
+                            class="aq-input"
+                        >
                     </div>
 
+                    {{-- Reading Status --}}
                     <div>
-                        <label class="block text-sm font-medium mb-1">
+                        <label for="status" class="aq-label">
                             Reading Status
                         </label>
 
-                        <select name="status"
-                                class="w-full rounded-lg border-gray-300">
+                        <select name="status" id="status" class="aq-input">
 
                             <option value="">All statuses</option>
 
-                            @foreach($statuses as $status)
-                                <option value="{{ $status->value }}"
-                                    @selected(($filters['status'] ?? '') === $status->value)>
+                            @foreach ($statuses as $status)
+                                <option
+                                    value="{{ $status->value }}"
+                                    @selected(($filters['status'] ?? '') === $status->value)
+                                >
                                     {{ $status->label() }}
                                 </option>
                             @endforeach
@@ -61,19 +118,25 @@
                         </select>
                     </div>
 
+                    {{-- Reading Type --}}
                     <div>
-                        <label class="block text-sm font-medium mb-1">
+                        <label for="reading_type" class="aq-label">
                             Reading Type
                         </label>
 
-                        <select name="reading_type"
-                                class="w-full rounded-lg border-gray-300">
+                        <select
+                            name="reading_type"
+                            id="reading_type"
+                            class="aq-input"
+                        >
 
                             <option value="">All types</option>
 
-                            @foreach($types as $type)
-                                <option value="{{ $type->value }}"
-                                    @selected(($filters['reading_type'] ?? '') === $type->value)>
+                            @foreach ($types as $type)
+                                <option
+                                    value="{{ $type->value }}"
+                                    @selected(($filters['reading_type'] ?? '') === $type->value)
+                                >
                                     {{ $type->label() }}
                                 </option>
                             @endforeach
@@ -81,37 +144,46 @@
                         </select>
                     </div>
 
+                    {{-- Meter Number --}}
                     <div>
-                        <label class="block text-sm font-medium mb-1">
+                        <label for="meter_number" class="aq-label">
                             Meter Number
                         </label>
 
-                        <input type="text"
-                               name="meter_number"
-                               value="{{ $filters['meter_number'] ?? '' }}"
-                               class="w-full rounded-lg border-gray-300">
+                        <input
+                            type="text"
+                            id="meter_number"
+                            name="meter_number"
+                            value="{{ $filters['meter_number'] ?? '' }}"
+                            placeholder="Enter meter number"
+                            class="aq-input"
+                        >
                     </div>
 
+                    {{-- Billing Period --}}
                     <div>
-                        <label class="block text-sm font-medium mb-1">
+                        <label for="billing_period" class="aq-label">
                             Billing Period
                         </label>
 
-                        <input type="date"
-                               name="billing_period"
-                               value="{{ $filters['billing_period'] ?? '' }}"
-                               class="w-full rounded-lg border-gray-300">
+                        <input
+                            type="date"
+                            id="billing_period"
+                            name="billing_period"
+                            value="{{ $filters['billing_period'] ?? '' }}"
+                            class="aq-input"
+                        >
                     </div>
 
+                    {{-- Sort By --}}
                     <div>
-                        <label class="block text-sm font-medium mb-1">
+                        <label for="sort" class="aq-label">
                             Sort By
                         </label>
 
-                        <select name="sort"
-                                class="w-full rounded-lg border-gray-300">
+                        <select name="sort" id="sort" class="aq-input">
 
-                            @foreach([
+                            @foreach ([
                                 'reading_date' => 'Reading Date',
                                 'billing_period' => 'Billing Period',
                                 'meter_number' => 'Meter Number',
@@ -120,8 +192,10 @@
                                 'created_at' => 'Date Created',
                             ] as $value => $label)
 
-                                <option value="{{ $value }}"
-                                    @selected(($filters['sort'] ?? 'reading_date') === $value)>
+                                <option
+                                    value="{{ $value }}"
+                                    @selected(($filters['sort'] ?? 'reading_date') === $value)
+                                >
                                     {{ $label }}
                                 </option>
 
@@ -130,192 +204,218 @@
                         </select>
                     </div>
 
+                    {{-- Direction --}}
                     <div>
-                        <label class="block text-sm font-medium mb-1">
+                        <label for="direction" class="aq-label">
                             Direction
                         </label>
 
-                        <select name="direction"
-                                class="w-full rounded-lg border-gray-300">
+                        <select name="direction" id="direction" class="aq-input">
 
-                            <option value="desc"
-                                @selected(($filters['direction'] ?? 'desc') === 'desc')>
+                            <option
+                                value="desc"
+                                @selected(($filters['direction'] ?? 'desc') === 'desc')
+                            >
                                 Newest First
                             </option>
 
-                            <option value="asc"
-                                @selected(($filters['direction'] ?? '') === 'asc')>
+                            <option
+                                value="asc"
+                                @selected(($filters['direction'] ?? '') === 'asc')
+                            >
                                 Oldest First
                             </option>
 
                         </select>
                     </div>
 
-                    <div class="flex items-end gap-2">
-                        <button type="submit"
-                                class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                    {{-- Filter actions --}}
+                    <div class="aq-filter-actions">
+
+                        <button type="submit" class="aq-button-primary">
                             Apply Filters
                         </button>
 
-                        <a href="{{ route('meter-readings.index') }}"
-                           class="px-4 py-2 bg-gray-200 rounded-lg hover:bg-gray-300">
+                        <a
+                            href="{{ route('meter-readings.index') }}"
+                            class="aq-button-secondary"
+                        >
                             Reset
                         </a>
+
                     </div>
 
                 </form>
 
-                <div class="overflow-x-auto">
+            </x-compact-filters>
 
-                    <table class="min-w-full divide-y divide-gray-200">
+            {{-- Meter reading records --}}
+            <div class="overflow-x-auto">
 
-                        <thead class="bg-gray-50">
-                            <tr>
-                                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600">
-                                    Meter Number
-                                </th>
+                <table class="aq-table aq-meter-readings-table
+                              w-full border-collapse text-left text-sm">
 
-                                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600">
-                                    Concessionaire
-                                </th>
+                    <thead class="border-y border-slate-200 bg-slate-50
+                                  text-xs uppercase text-slate-600">
 
-                                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600">
-                                    Reading Date
-                                </th>
+                        <tr>
+                            <th scope="col" class="px-4 py-3 whitespace-nowrap">
+                                Meter Number
+                            </th>
 
-                                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600">
-                                    Billing Period
-                                </th>
+                            <th scope="col" class="px-4 py-3 whitespace-nowrap">
+                                Concessionaire
+                            </th>
 
-                                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600">
-                                    Type
-                                </th>
+                            <th scope="col" class="px-4 py-3 whitespace-nowrap">
+                                Reading Date
+                            </th>
 
-                                <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600">
-                                    Consumption (m³)
-                                </th>
+                            <th scope="col" class="px-4 py-3 whitespace-nowrap">
+                                Billing Period
+                            </th>
 
-                                <th class="px-4 py-3 text-center text-xs font-semibold text-gray-600">
-                                    Status
-                                </th>
+                            <th scope="col" class="px-4 py-3 whitespace-nowrap">
+                                Type
+                            </th>
 
-                                <th class="px-4 py-3 text-center text-xs font-semibold text-gray-600">
-                                    Action
-                                </th>
-                            </tr>
-                        </thead>
+                            <th scope="col" class="px-4 py-3 text-right whitespace-nowrap">
+                                Consumption (m&sup3;)
+                            </th>
 
-                        <tbody class="divide-y divide-gray-200">
+                            <th scope="col" class="px-4 py-3 whitespace-nowrap">
+                                Status
+                            </th>
 
-                            @forelse($readings as $reading)
+                            <th scope="col" class="px-4 py-3 text-right whitespace-nowrap">
+                                Action
+                            </th>
+                        </tr>
 
-                                <tr class="hover:bg-gray-50">
+                    </thead>
 
-                                    <td class="px-4 py-3 font-medium text-gray-900">
-                                        {{ $reading->meter_number }}
-                                    </td>
+                    <tbody class="bg-white">
 
-                                    <td class="px-4 py-3 text-sm text-gray-700">
-                                        @if($reading->concessionaire)
-                                            {{ trim(
-                                                $reading->concessionaire->first_name . ' ' .
-                                                $reading->concessionaire->last_name
-                                            ) }}
+                        @forelse ($readings as $reading)
 
-                                            @if($reading->concessionaire->establishment_name)
-                                                <div class="text-xs text-gray-500">
-                                                    {{ $reading->concessionaire->establishment_name }}
-                                                </div>
-                                            @endif
-                                        @else
-                                            —
-                                        @endif
-                                    </td>
+                            <tr class="hover:bg-slate-50">
 
-                                    <td class="px-4 py-3 text-sm">
-                                        {{ $reading->reading_date?->format('M d, Y') }}
-                                    </td>
+                                <td class="px-4 py-3 font-semibold
+                                           text-slate-800 whitespace-nowrap">
+                                    {{ $reading->meter_number }}
+                                </td>
 
-                                    <td class="px-4 py-3 text-sm">
-                                        {{ $reading->billing_period?->format('F Y') ?? '—' }}
-                                    </td>
+                                <td class="px-4 py-3 text-slate-700">
 
-                                    <td class="px-4 py-3 text-sm">
-                                        {{ $reading->reading_type->label() }}
-                                    </td>
+                                    @if ($reading->concessionaire)
 
-                                    <td class="px-4 py-3 text-right text-sm">
-                                        {{ $reading->consumption !== null
-                                            ? number_format((float) $reading->consumption, 3)
-                                            : '—' }}
-                                    </td>
+                                        {{ trim(
+                                            $reading->concessionaire->first_name . ' ' .
+                                            $reading->concessionaire->last_name
+                                        ) }}
 
-                                    <td class="px-4 py-3 text-center">
-
-                                        @php
-                                            $statusColors = [
-                                                'DRAFT' => 'bg-gray-100 text-gray-700',
-                                                'SUBMITTED' => 'bg-blue-100 text-blue-700',
-                                                'FLAGGED' => 'bg-red-100 text-red-700',
-                                                'BILLED' => 'bg-green-100 text-green-700',
-                                                'VOIDED' => 'bg-gray-200 text-gray-600',
-                                            ];
-                                        @endphp
-
-                                        <span class="px-3 py-1 rounded-full text-xs font-semibold
-                                            {{ $statusColors[$reading->status->value] ?? 'bg-gray-100 text-gray-700' }}">
-
-                                            {{ $reading->status->label() }}
-
-                                        </span>
-
-                                        @if($reading->is_abnormal)
-                                            <div class="mt-1 text-xs text-red-600">
-                                                Abnormal
+                                        @if ($reading->concessionaire->establishment_name)
+                                            <div class="mt-0.5 text-xs text-slate-500">
+                                                {{ $reading->concessionaire->establishment_name }}
                                             </div>
                                         @endif
 
-                                    </td>
+                                    @else
+                                        &mdash;
+                                    @endif
 
-                                    <td class="px-4 py-3 text-center">
+                                </td>
 
-                                        <a href="{{ route('meter-readings.show', $reading) }}"
-                                           class="text-blue-600 hover:text-blue-800 font-medium text-sm">
-                                            View
-                                        </a>
+                                <td class="px-4 py-3 whitespace-nowrap">
+                                    {{ $reading->reading_date?->format('M d, Y') }}
+                                </td>
 
-                                    </td>
+                                <td class="px-4 py-3 whitespace-nowrap">
+                                    {{ $reading->billing_period?->format('F Y') ?? 'N/A' }}
+                                </td>
 
-                                </tr>
+                                <td class="px-4 py-3 whitespace-nowrap">
+                                    {{ $reading->reading_type->label() }}
+                                </td>
 
-                            @empty
+                                <td class="px-4 py-3 text-right tabular-nums">
 
-                                <tr>
-                                    <td colspan="8"
-                                        class="px-4 py-8 text-center text-gray-500">
+                                    @if ($reading->consumption !== null)
+                                        {{ number_format((float) $reading->consumption, 3) }}
+                                    @else
+                                        &mdash;
+                                    @endif
+
+                                </td>
+
+                                <td class="px-4 py-3 whitespace-nowrap">
+
+                                    <x-status-badge
+                                        :status="$reading->status->value"
+                                        :label="$reading->status->label()"
+                                    />
+
+                                    @if ($reading->is_abnormal)
+                                        <div class="mt-1 text-xs font-medium text-red-600">
+                                            Abnormal
+                                        </div>
+                                    @endif
+
+                                </td>
+
+                                <td class="px-4 py-3 text-right whitespace-nowrap">
+
+                                    <a
+                                        href="{{ route('meter-readings.show', $reading) }}"
+                                        class="text-xs font-semibold text-aquora-700
+                                               hover:text-aquora-900"
+                                    >
+                                        View
+                                    </a>
+
+                                </td>
+
+                            </tr>
+
+                        @empty
+
+                            <tr>
+                                <td colspan="8" class="px-4 py-7 text-center">
+                                    <p class="text-sm font-semibold text-slate-700">
                                         No meter readings found.
-                                    </td>
-                                </tr>
+                                    </p>
+                                </td>
+                            </tr>
 
-                            @endforelse
+                        @endforelse
 
-                        </tbody>
+                    </tbody>
 
-                    </table>
-
-                </div>
-
-                <div class="mt-6">
-                    {{ $readings->links() }}
-                </div>
-
-                <div class="mt-3 text-sm text-gray-500">
-                    Showing {{ $readings->firstItem() ?? 0 }}
-                    to {{ $readings->lastItem() ?? 0 }}
-                    of {{ $readings->total() }} readings.
-                </div>
+                </table>
 
             </div>
-        </div>
+
+            {{-- Pagination and record information --}}
+            @if ($readings->total() > 0)
+
+                <div class="border-t border-slate-200 px-4 py-3">
+
+                    @if ($readings->hasPages())
+                        {{ $readings->links() }}
+                    @else
+                        <p class="text-xs text-slate-500">
+                            Showing {{ $readings->firstItem() ?? 0 }}
+                            to {{ $readings->lastItem() ?? 0 }}
+                            of {{ $readings->total() }} readings.
+                        </p>
+                    @endif
+
+                </div>
+
+            @endif
+
+        </section>
+
     </div>
+
 </x-app-layout>

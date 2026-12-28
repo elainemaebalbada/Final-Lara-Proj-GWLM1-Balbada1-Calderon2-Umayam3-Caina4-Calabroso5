@@ -7,7 +7,7 @@ export default function workspace() {
     return {
         desktop: desktop.matches,
         sidebarOpen: false,
-        sidebarCollapsed: false,
+        sidebarCollapsed: document.documentElement.dataset?.aqSidebarCollapsed === '1',
 
         init() {
             onChange = () => {
@@ -24,6 +24,24 @@ export default function workspace() {
             };
             desktop.addEventListener('change', onChange);
             this.$nextTick(() => this.restoreSidebarScroll());
+        },
+
+        toggleSidebar() {
+            this.sidebarCollapsed = !this.sidebarCollapsed;
+
+            const root = document.documentElement;
+            const value = this.sidebarCollapsed ? '1' : '0';
+
+            if (root.dataset) {
+                root.dataset.aqSidebarCollapsed = value;
+            }
+
+            try {
+                const key = root.dataset?.aqSidebarKey;
+                if (key) window.sessionStorage.setItem(key, value);
+            } catch {
+                // The sidebar still works when storage is unavailable.
+            }
         },
 
         rememberSidebarScroll() {
@@ -66,6 +84,8 @@ export default function workspace() {
 
             try {
                 window.sessionStorage.removeItem(key);
+                const collapseKey = document.documentElement.dataset?.aqSidebarKey;
+                if (collapseKey) window.sessionStorage.removeItem(collapseKey);
             } catch {
                 // Storage failures must never interfere with signing out.
             }

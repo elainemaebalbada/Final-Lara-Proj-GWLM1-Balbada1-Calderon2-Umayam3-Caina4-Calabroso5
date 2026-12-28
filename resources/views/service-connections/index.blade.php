@@ -1,333 +1,258 @@
 <x-app-layout>
 
-    <div class="space-y-6">
+    @push('styles')
+        <style>
+            @container (min-width: 540px) {
+                .aq-filters.aq-filters--service-connections .aq-filter-actions {
+                    grid-column: span 2;
+                }
+            }
 
-        {{-- ========================================== --}}
-        {{-- PAGE HEADING --}}
-        {{-- ========================================== --}}
+            @container (min-width: 720px) {
+                .aq-filters.aq-filters--service-connections {
+                    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+                }
+
+                .aq-filters.aq-filters--service-connections .aq-filter-actions {
+                    grid-column: auto;
+                }
+            }
+
+            .aq-service-connections-table th,
+            .aq-service-connections-table td {
+                border-right: 1px solid #e2e8f0;
+            }
+
+            .aq-service-connections-table th:last-child,
+            .aq-service-connections-table td:last-child {
+                border-right: 0;
+            }
+
+            .aq-service-connections-table tbody tr {
+                border-bottom: 1px solid #e2e8f0;
+            }
+
+            .aq-service-connections-table tbody tr:last-child {
+                border-bottom: 0;
+            }
+        </style>
+    @endpush
+
+    <div class="space-y-4">
 
         <x-page-heading
             title="Service Connections"
             description="Manage registered water service connections and their information."
         />
 
+        <section class="aq-card overflow-hidden">
 
-        {{-- ========================================== --}}
-        {{-- SERVICE CONNECTION RECORDS --}}
-        {{-- ========================================== --}}
+            {{-- Records header --}}
+            <div class="flex flex-col gap-2 border-b border-slate-200 bg-[#cce5e0]
+                        px-4 py-3 sm:flex-row sm:items-center
+                        sm:justify-between sm:px-5">
 
-        <x-card
-            title="Service Connection Records"
-            description="Search, filter, sort, and view registered service connections."
-        >
-
-            {{-- ========================================== --}}
-            {{-- SEARCH AND FILTER FORM --}}
-            {{-- ========================================== --}}
-
-            <form
-                method="GET"
-                action="{{ route('service-connections.index') }}"
-                class="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
-            >
-
-                {{-- Search --}}
-                <div class="sm:col-span-2">
-
-                    <label
-                        for="search"
-                        class="text-sm font-medium text-slate-700"
-                    >
-                        Search
-                    </label>
-
-                    <input
-                        id="search"
-                        type="text"
-                        name="search"
-                        value="{{ $search }}"
-                        placeholder="Connection number, address or barangay..."
-                        class="aq-input mt-1"
-                    >
-
-                </div>
-
-
-                {{-- Connection Status --}}
                 <div>
+                    <h2 class="text-sm font-semibold text-slate-900">
+                        Service Connection Records
+                    </h2>
 
-                    <label
-                        for="status"
-                        class="text-sm font-medium text-slate-700"
-                    >
-                        Connection Status
-                    </label>
-
-                    <select
-                        name="status"
-                        id="status"
-                        class="aq-input mt-1"
-                    >
-
-                        <option value="">All statuses</option>
-
-                        @foreach (\App\Enums\ConnectionStatus::cases() as $connectionStatus)
-
-                            <option
-                                value="{{ $connectionStatus->value }}"
-                                @selected($status === $connectionStatus->value)
-                            >
-                                {{ $connectionStatus->label() }}
-                            </option>
-
-                        @endforeach
-
-                    </select>
-
+                    <p class="mt-0.5 text-xs text-slate-600">
+                        {{ number_format($serviceConnections->total()) }}
+                        registered service connections
+                    </p>
                 </div>
 
-
-                {{-- Search and Reset --}}
-                <div class="flex items-end gap-2">
-
-                    <button
-                        type="submit"
-                        class="rounded-lg bg-aquora-700 px-4 py-2.5
-                               text-sm font-semibold text-white
-                               hover:bg-aquora-800"
-                    >
-                        Search
-                    </button>
-
-                    <a
-                        href="{{ route('service-connections.index') }}"
-                        class="rounded-lg border border-slate-300
-                               px-4 py-2.5 text-sm font-semibold
-                               text-slate-700 hover:bg-slate-50"
-                    >
-                        Reset
-                    </a>
-
-                </div>
-
-            </form>
-
-
-            {{-- ========================================== --}}
-            {{-- REGISTER SERVICE CONNECTION BUTTON --}}
-            {{-- ========================================== --}}
-
-            @if (auth()->user()->isAdmin())
-
-                <div class="mb-5 flex justify-end">
-
+                @if (auth()->user()->isAdmin())
                     <a
                         href="{{ route('service-connections.create') }}"
-                        class="rounded-lg bg-aquora-700 px-4 py-2.5
-                               text-sm font-semibold text-white
-                               hover:bg-aquora-800"
+                        class="aq-button-primary !min-h-[36px]
+                               !px-3 !py-2 !text-xs whitespace-nowrap"
                     >
                         + Register Service Connection
                     </a>
+                @endif
 
-                </div>
+            </div>
 
-            @endif
+            {{-- Search and filters --}}
+            <x-compact-filters>
 
+                <form
+                    method="GET"
+                    action="{{ route('service-connections.index') }}"
+                    class="aq-filters aq-filters--service-connections"
+                >
 
-            {{-- ========================================== --}}
-            {{-- SERVICE CONNECTION TABLE --}}
-            {{-- ========================================== --}}
+                    <div>
+                        <label for="search" class="aq-label">
+                            Search
+                        </label>
 
+                        <input
+                            id="search"
+                            type="text"
+                            name="search"
+                            value="{{ $search }}"
+                            placeholder="Connection number, address or barangay..."
+                            class="aq-input"
+                        >
+                    </div>
+
+                    <div>
+                        <label for="status" class="aq-label">
+                            Connection Status
+                        </label>
+
+                        <select
+                            name="status"
+                            id="status"
+                            class="aq-input"
+                        >
+                            <option value="">All statuses</option>
+
+                            @foreach (\App\Enums\ConnectionStatus::cases() as $connectionStatus)
+                                <option
+                                    value="{{ $connectionStatus->value }}"
+                                    @selected($status === $connectionStatus->value)
+                                >
+                                    {{ $connectionStatus->label() }}
+                                </option>
+                            @endforeach
+
+                        </select>
+                    </div>
+
+                    <div class="aq-filter-actions">
+
+                        <button type="submit" class="aq-button-primary">
+                            Search
+                        </button>
+
+                        <a
+                            href="{{ route('service-connections.index') }}"
+                            class="aq-button-secondary"
+                        >
+                            Reset
+                        </a>
+
+                    </div>
+
+                </form>
+
+            </x-compact-filters>
+
+            {{-- Service connection records --}}
             <div class="overflow-x-auto">
 
-                <table class="w-full text-left text-sm">
+                <table class="aq-table aq-service-connections-table
+                              w-full border-collapse text-left text-sm">
 
-                    {{-- TABLE HEADER --}}
-                    <thead class="border-b bg-slate-50
-                                  text-xs uppercase text-slate-500">
+                    @php
+                        $columns = [
+                            ['label' => 'Connection Number', 'sort' => 'connection_number'],
+                            ['label' => 'Service Address', 'sort' => null],
+                            ['label' => 'Barangay', 'sort' => 'barangay'],
+                            ['label' => 'Connection Date', 'sort' => 'connection_date'],
+                            ['label' => 'Status', 'sort' => 'status'],
+                            ['label' => 'Ownership Version', 'sort' => null],
+                            ['label' => 'Action', 'sort' => null],
+                        ];
+                    @endphp
+
+                    <thead class="border-y border-slate-200
+                                  bg-slate-50 text-xs uppercase text-slate-600">
 
                         <tr>
 
-                            {{-- Connection Number --}}
-                            <th class="px-4 py-3 whitespace-nowrap">
+                            @foreach ($columns as $column)
 
-                                <a
-                                    href="{{ route('service-connections.index', array_merge(request()->query(), [
-                                        'sort' => 'connection_number',
-                                        'direction' => $sort === 'connection_number' && $direction === 'asc' ? 'desc' : 'asc',
-                                    ])) }}"
-                                    class="inline-flex items-center gap-1 hover:text-aquora-700"
+                                <th
+                                    scope="col"
+                                    class="px-4 py-3 whitespace-nowrap"
+                                    @if ($column['sort'] && $sort === $column['sort'])
+                                        aria-sort="{{ $direction === 'asc' ? 'ascending' : 'descending' }}"
+                                    @endif
                                 >
-                                    Connection Number
 
-                                    @if ($sort === 'connection_number')
-                                        <span>
-                                            {{ $direction === 'asc' ? '↑' : '↓' }}
-                                        </span>
+                                    @if ($column['sort'])
+
+                                        <a
+                                            href="{{ route('service-connections.index', array_merge(request()->query(), [
+                                                'sort' => $column['sort'],
+                                                'direction' => $sort === $column['sort'] && $direction === 'asc'
+                                                    ? 'desc'
+                                                    : 'asc',
+                                            ])) }}"
+                                            class="inline-flex items-center gap-1 hover:text-aquora-700"
+                                        >
+                                            {{ $column['label'] }}
+
+                                            @if ($sort === $column['sort'])
+                                                <span aria-hidden="true">
+                                                    @if ($direction === 'asc')
+                                                        &#8593;
+                                                    @else
+                                                        &#8595;
+                                                    @endif
+                                                </span>
+                                            @endif
+
+                                        </a>
+
+                                    @else
+
+                                        {{ $column['label'] }}
+
                                     @endif
 
-                                </a>
+                                </th>
 
-                            </th>
-
-
-                            {{-- Service Address --}}
-                            <th class="px-4 py-3 whitespace-nowrap">
-                                Service Address
-                            </th>
-
-
-                            {{-- Barangay --}}
-                            <th class="px-4 py-3 whitespace-nowrap">
-
-                                <a
-                                    href="{{ route('service-connections.index', array_merge(request()->query(), [
-                                        'sort' => 'barangay',
-                                        'direction' => $sort === 'barangay' && $direction === 'asc' ? 'desc' : 'asc',
-                                    ])) }}"
-                                    class="inline-flex items-center gap-1 hover:text-aquora-700"
-                                >
-                                    Barangay
-
-                                    @if ($sort === 'barangay')
-                                        <span>
-                                            {{ $direction === 'asc' ? '↑' : '↓' }}
-                                        </span>
-                                    @endif
-
-                                </a>
-
-                            </th>
-
-
-                            {{-- Connection Date --}}
-                            <th class="px-4 py-3 whitespace-nowrap">
-
-                                <a
-                                    href="{{ route('service-connections.index', array_merge(request()->query(), [
-                                        'sort' => 'connection_date',
-                                        'direction' => $sort === 'connection_date' && $direction === 'asc' ? 'desc' : 'asc',
-                                    ])) }}"
-                                    class="inline-flex items-center gap-1 hover:text-aquora-700"
-                                >
-                                    Connection Date
-
-                                    @if ($sort === 'connection_date')
-                                        <span>
-                                            {{ $direction === 'asc' ? '↑' : '↓' }}
-                                        </span>
-                                    @endif
-
-                                </a>
-
-                            </th>
-
-
-                            {{-- Status --}}
-                            <th class="px-4 py-3 whitespace-nowrap">
-
-                                <a
-                                    href="{{ route('service-connections.index', array_merge(request()->query(), [
-                                        'sort' => 'status',
-                                        'direction' => $sort === 'status' && $direction === 'asc' ? 'desc' : 'asc',
-                                    ])) }}"
-                                    class="inline-flex items-center gap-1 hover:text-aquora-700"
-                                >
-                                    Status
-
-                                    @if ($sort === 'status')
-                                        <span>
-                                            {{ $direction === 'asc' ? '↑' : '↓' }}
-                                        </span>
-                                    @endif
-
-                                </a>
-
-                            </th>
-
-
-                            {{-- Ownership Version --}}
-                            <th class="px-4 py-3 whitespace-nowrap">
-                                Ownership Version
-                            </th>
-
-
-                            {{-- Action --}}
-                            <th class="px-4 py-3 whitespace-nowrap">
-                                Action
-                            </th>
+                            @endforeach
 
                         </tr>
 
                     </thead>
 
-
-                    {{-- TABLE BODY --}}
-                    <tbody class="divide-y divide-slate-100">
+                    <tbody class="bg-white">
 
                         @forelse ($serviceConnections as $serviceConnection)
 
                             <tr class="hover:bg-slate-50">
 
-                                {{-- Connection Number --}}
-                                <td class="px-4 py-4 font-semibold whitespace-nowrap">
-
+                                <td class="px-4 py-3 font-semibold
+                                           text-slate-800 whitespace-nowrap">
                                     {{ $serviceConnection->connection_number }}
-
                                 </td>
 
-
-                                {{-- Service Address --}}
-                                <td class="px-4 py-4">
-
+                                <td class="px-4 py-3 text-slate-700">
                                     {{ $serviceConnection->service_address }}
-
                                 </td>
 
-
-                                {{-- Barangay --}}
-                                <td class="px-4 py-4 whitespace-nowrap">
-
+                                <td class="px-4 py-3 text-slate-700 whitespace-nowrap">
                                     {{ $serviceConnection->barangay }}
-
                                 </td>
 
-
-                                {{-- Connection Date --}}
-                                <td class="px-4 py-4 whitespace-nowrap">
-
+                                <td class="px-4 py-3 text-slate-700 whitespace-nowrap">
                                     {{ $serviceConnection->connection_date?->format('M d, Y') ?? 'N/A' }}
-
                                 </td>
 
-
-                                {{-- Connection Status --}}
-                                <td class="px-4 py-4">
-
+                                <td class="px-4 py-3 whitespace-nowrap">
                                     <x-status-badge
                                         :status="$serviceConnection->status->value"
                                     />
-
                                 </td>
 
-
-                                {{-- Ownership Version --}}
-                                <td class="px-4 py-4">
-
+                                <td class="px-4 py-3 text-slate-700">
                                     {{ $serviceConnection->current_ownership_version }}
-
                                 </td>
 
-
-                                {{-- View Details --}}
-                                <td class="px-4 py-4">
+                                <td class="px-4 py-3 text-right whitespace-nowrap">
 
                                     <a
                                         href="{{ route('service-connections.show', $serviceConnection) }}"
-                                        class="inline-flex items-center rounded-lg border
-                                               border-slate-300 px-3 py-2 text-sm font-medium
-                                               text-slate-700 hover:bg-slate-50"
+                                        class="text-xs font-semibold text-aquora-700
+                                               hover:text-aquora-900"
                                     >
                                         View Details
                                     </a>
@@ -338,29 +263,30 @@
 
                         @empty
 
-                            {{-- EMPTY RESULTS --}}
                             <tr>
 
-                                <td
-                                    colspan="7"
-                                    class="px-4 py-12 text-center"
-                                >
+                                <td colspan="7" class="px-4 py-7 text-center">
 
-                                    <p class="font-semibold text-slate-700">
+                                    <p class="text-sm font-semibold text-slate-700">
                                         No service connections found.
                                     </p>
 
-                                    <p class="mt-1 text-sm text-slate-500">
-                                        Try changing your search or filter.
-                                    </p>
+                                    @if (filled($search) || filled($status))
 
-                                    <a
-                                        href="{{ route('service-connections.index') }}"
-                                        class="mt-3 inline-block text-sm font-semibold
-                                               text-aquora-700 hover:text-aquora-900"
-                                    >
-                                        Clear search and filters
-                                    </a>
+                                        <p class="mt-1 text-xs text-slate-500">
+                                            Try changing your search or filter.
+                                        </p>
+
+                                        <a
+                                            href="{{ route('service-connections.index') }}"
+                                            class="mt-2 inline-block text-xs
+                                                   font-semibold text-aquora-700
+                                                   hover:text-aquora-900"
+                                        >
+                                            Clear search and filters
+                                        </a>
+
+                                    @endif
 
                                 </td>
 
@@ -374,18 +300,16 @@
 
             </div>
 
+            {{-- Pagination --}}
+            @if ($serviceConnections->hasPages())
 
-            {{-- ========================================== --}}
-            {{-- PAGINATION --}}
-            {{-- ========================================== --}}
+                <div class="border-t border-slate-200 px-4 py-3">
+                    {{ $serviceConnections->appends(request()->query())->links() }}
+                </div>
 
-            <div class="mt-6">
+            @endif
 
-                {{ $serviceConnections->appends(request()->query())->links() }}
-
-            </div>
-
-        </x-card>
+        </section>
 
     </div>
 
