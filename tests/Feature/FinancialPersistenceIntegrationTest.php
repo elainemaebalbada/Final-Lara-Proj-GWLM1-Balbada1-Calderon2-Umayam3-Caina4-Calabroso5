@@ -12,6 +12,8 @@ use App\Models\Payment;
 use App\Models\PaymentAllocation;
 use App\Models\PaymentReversal;
 use App\Models\Receipt;
+use App\Models\Refund;
+use App\Models\RefundAllocation;
 use App\Models\ServiceConnection;
 use App\Models\User;
 use App\Models\WaterRate;
@@ -160,6 +162,45 @@ class FinancialPersistenceIntegrationTest extends TestCase
             'amount' => $payment->amount, 'reason' => 'Incorrect payment record.',
             'authorized_by' => $this->admin->id, 'executed_by' => $this->admin->id,
             'executed_at' => $this->time->addMinutes(2),
+        ]);
+    }
+
+    private function refund(Payment $payment, BillingAdjustment $adjustment, int $sequence = 1): Refund
+    {
+        return $payment->refunds()->create([
+            'number' => sprintf('TEST-REF-%05d', $sequence),
+            'correction_request_id' => $adjustment->correction_request_id,
+            'billing_adjustment_id' => $adjustment->id, 'amount' => '25.00',
+            'reason' => 'Correction-created overpayment.',
+        ]);
+    }
+
+    private function refundFixture(): array
+    {
+        $bill = $this->bill();
+        $payment = $this->payment();
+        $allocation = $this->allocation($payment, $bill);
+        $this->receipt($payment);
+        $adjustment = $this->adjustment($bill, $this->correction('bills', $bill->id));
+        $refund = $this->refund($payment, $adjustment);
+        $link = $refund->allocations()->create(['payment_allocation_id' => $allocation->id, 'amount' => '25.00']);
+
+        return [$bill, $payment, $allocation, $adjustment, $refund, $link];
+    }
+
+    private function approveRefund(Refund $refund): void
+    {
+        $refund->update([
+            'status' => Refund::STATUS_APPROVED,
+            'authorized_by' => $this->admin->id, 'authorized_at' => $this->time->addMinutes(3),
+        ]);
+    }
+
+    private function completeRefund(Refund $refund): void
+    {
+        $refund->update([
+            'status' => Refund::STATUS_COMPLETED, 'method' => Payment::METHOD_CASH,
+            'processed_by' => $this->treasurer->id, 'processed_at' => $this->time->addMinutes(4),
         ]);
     }
 
@@ -328,6 +369,7 @@ class FinancialPersistenceIntegrationTest extends TestCase
         $this->assertSame('150.00', $allocation->fresh()->amount);
         $this->assertSame($reversal->id, $payment->reversal()->sole()->id);
         $this->assertNull($payment->validReceipt()->first());
+        $this->assertDatabaseCount('refunds', 0);
     }
 
     public function test_only_one_reversal_per_payment(): void
@@ -347,5 +389,93 @@ class FinancialPersistenceIntegrationTest extends TestCase
         $this->reversal($first, $request);
         $this->expectException(QueryException::class);
         DB::transaction(fn () => $this->reversal($second, $request, 2));
+    }
+
+    public function test_refund_allocation_preserves_original_payment_and_adjustment_links(): void
+    {
+        [$bill, $payment, $allocation, $adjustment, $refund, $link] = $this->refundFixture();
+        $this->assertSame(Refund::STATUS_PENDING_APPROVAL, $refund->fresh()->status);
+        $this->assertNull($refund->fresh()->authorized_by);
+        $this->assertSame($payment->id, $refund->payment->id);
+        $this->assertSame($adjustment->id, $refund->billingAdjustment->id);
+        $this->assertSame($allocation->id, $link->paymentAllocation->id);
+        $this->assertSame('25.00', $link->fresh()->amount);
+        $this->assertSame('150.00', $bill->fresh()->total_amount);
+        $this->assertSame('150.00', $allocation->fresh()->amount);
+    }
+
+    public function test_refund_allocation_cannot_duplicate_original_allocation(): void
+    {
+        [, , $allocation, , $refund] = $this->refundFixture();
+        $this->expectException(QueryException::class);
+        DB::transaction(fn () => $refund->allocations()->create([
+            'payment_allocation_id' => $allocation->id, 'amount' => '1.00',
+        ]));
+    }
+
+    public function test_refund_approval_and_disbursement_are_separate_transitions(): void
+    {
+        [, , , , $refund] = $this->refundFixture();
+        $this->approveRefund($refund);
+        $this->assertSame(Refund::STATUS_APPROVED, $refund->fresh()->status);
+        $this->assertNull($refund->fresh()->processed_at);
+        $this->completeRefund($refund);
+        $this->assertSame(Refund::STATUS_COMPLETED, $refund->fresh()->status);
+        $this->assertSame($this->treasurer->id, $refund->processor->id);
+        $this->assertSame('25.00', $refund->fresh()->amount);
+        $this->assertNull($refund->fresh()->verified_at);
+        $refund->update(['verified_by' => $this->admin->id, 'verified_at' => $this->time->addMinutes(5)]);
+        $this->assertSame($this->admin->id, $refund->fresh()->verified_by);
+    }
+
+    public function test_pending_refund_cannot_jump_to_completed(): void
+    {
+        [, , , , $refund] = $this->refundFixture();
+        $this->expectException(LogicException::class);
+        $this->completeRefund($refund);
+    }
+
+    public function test_approved_refund_requires_disbursement_metadata_to_complete(): void
+    {
+        [, , , , $refund] = $this->refundFixture();
+        $this->approveRefund($refund);
+        $this->expectException(LogicException::class);
+        $refund->update(['status' => Refund::STATUS_COMPLETED]);
+    }
+
+    public function test_refund_amount_cannot_be_changed_after_request(): void
+    {
+        [, , , , $refund] = $this->refundFixture();
+        $this->expectException(LogicException::class);
+        $refund->update(['amount' => '100.00']);
+    }
+
+    public function test_completed_refund_verification_cannot_be_overwritten(): void
+    {
+        [, , , , $refund] = $this->refundFixture();
+        $this->approveRefund($refund);
+        $this->completeRefund($refund);
+        $refund->update(['verified_by' => $this->admin->id, 'verified_at' => $this->time->addMinutes(5)]);
+        $this->expectException(LogicException::class);
+        $refund->update(['verified_by' => $this->collector->id]);
+    }
+
+    public function test_append_only_financial_rows_cannot_be_updated_or_deleted(): void
+    {
+        [, , $allocation, $adjustment, , $link] = $this->refundFixture();
+        foreach ([$allocation, $adjustment, $link] as $record) {
+            try {
+                $record->update(['amount' => '1.00']);
+                $this->fail('Financial record change unexpectedly succeeded.');
+            } catch (LogicException) {
+                $this->assertNotSame('1.00', $record->fresh()->amount);
+            }
+            try {
+                $record->fresh()->delete();
+                $this->fail('Financial record deletion unexpectedly succeeded.');
+            } catch (LogicException) {
+                $this->assertNotNull($record->fresh());
+            }
+        }
     }
 }
