@@ -639,18 +639,29 @@ table.aq-workspace-table > thead > tr > th.text-center {
 /* AQUORA TABLE CARD OUTLINES */
 
 @media screen {
+
     #main-content :is(
         .aq-card,
-        .rounded-xl.bg-white,
-        .rounded-2xl.bg-white
-    ):has(table):not(
+        .aq-manage-summary,
+        .aq-manage-panel,
+        section.rounded-xl.bg-white,
+        section.rounded-2xl.bg-white,
+        .rounded-xl.bg-white:has(table),
+        .rounded-2xl.bg-white:has(table),
+        .rounded-xl.bg-white:has(> :is(h2, h3), > :is(header, div) > :is(h2, h3)),
+        .rounded-2xl.bg-white:has(> :is(h2, h3), > :is(header, div) > :is(h2, h3))
+    ):not(
         .aq-receipt-paper,
         .aq-receipt-document,
+        .aq-receipt-paper *,
+        .aq-receipt-document *,
+        :has(.aq-receipt-paper, .aq-receipt-document),
         :focus-visible
     ) {
         outline: 1px solid #8eada9;
         outline-offset: -1px;
     }
+
 }
 
 /* END AQUORA TABLE CARD OUTLINES */
