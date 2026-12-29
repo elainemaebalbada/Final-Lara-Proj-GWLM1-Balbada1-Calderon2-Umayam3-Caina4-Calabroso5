@@ -6,12 +6,12 @@
 <article class="aq-receipt-paper mx-auto max-w-[560px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
 
     {{-- Branding --}}
-    <header class="border-b border-slate-200 px-5 py-5 text-center">
+    <header class="border-b border-slate-200 px-4 py-4 text-center">
 
         <img
             src="{{ asset('images/aquora-logo-dark.png') }}"
             alt="AQUORA"
-            class="mx-auto h-10 w-auto object-contain"
+            class="mx-auto h-9 w-auto max-w-full object-contain"
         >
 
         <p class="mt-2 text-[11px] text-slate-500">
@@ -40,10 +40,10 @@
 
     </header>
 
-    <div class="space-y-4 p-5">
+    <div class="space-y-3 p-4 sm:p-5">
 
         {{-- Customer and receipt information --}}
-        <dl class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+        <dl class="grid grid-cols-1 gap-x-4 gap-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2">
 
             <div>
                 <dt class="text-[11px] text-slate-500">
@@ -92,13 +92,13 @@
         </dl>
 
         {{-- Total payment --}}
-        <div class="rounded-lg border border-aquora-200 bg-aquora-50 px-4 py-4 text-center">
+        <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-aquora-200 bg-aquora-50 px-4 py-3">
 
             <p class="text-xs font-medium text-aquora-800">
                 Total Amount Paid
             </p>
 
-            <p class="mt-1 text-2xl font-bold tabular-nums text-aquora-900">
+            <p class="text-xl font-bold tabular-nums text-aquora-900">
                 {{ $document['amount'] }}
             </p>
 
@@ -115,7 +115,7 @@
 
                 <table class="w-full table-fixed text-xs">
 
-                    <thead class="bg-slate-50">
+                    <thead class="bg-[#e2eee8]">
 
                         <tr>
                             <th
@@ -163,7 +163,7 @@
 
                     </tbody>
 
-                    <tfoot class="border-t border-slate-200 bg-slate-50">
+                    <tfoot class="border-t border-slate-200 bg-[#e8f4f0]">
 
                         <tr>
                             <th
@@ -279,7 +279,7 @@
     </div>
 
     {{-- Receipt footer --}}
-    <footer class="border-t border-dashed border-slate-300 px-5 py-4 text-center">
+    <footer class="border-t border-dashed border-slate-300 px-4 py-3 text-center">
 
         <p class="text-xs font-semibold text-aquora-800">
             Thank you for your payment.

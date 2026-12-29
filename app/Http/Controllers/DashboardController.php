@@ -27,6 +27,7 @@ class DashboardController extends Controller
         $month = substr($today, 0, 7).'-01';
         $employeeDistribution = null;
         $operationalChart = null;
+        $recentReadings = collect();
 
         if ($employee->isAdmin()) {
             $billing = $this->reports->getFinancialSummary($employee, $month, $today);
@@ -87,12 +88,17 @@ class DashboardController extends Controller
                 $this->stat('Pending Readings', $counts['DRAFT'] + $counts['FLAGGED'], 'My draft or flagged entries this month'),
                 $this->stat('Meter Issues', $issues, 'My reported issues not yet resolved or cancelled'),
             ];
-            $operationalChart = $this->chart('My Reading Status', 'Recorded readings this month by current status', array_map(fn ($status) => ucfirst(strtolower($status)), array_keys($counts)), array_values($counts), 'records');
+            $recentReadings = (clone $readings)
+                ->with('concessionaire')
+                ->orderByDesc('reading_date')
+                ->orderByDesc('id')
+                ->limit(5)
+                ->get();
         } else {
             abort(403);
         }
 
-        return view('dashboard', compact('employee', 'statistics', 'employeeDistribution', 'operationalChart'));
+        return view('dashboard', compact('employee', 'statistics', 'employeeDistribution', 'operationalChart', 'recentReadings'));
     }
 
     private function stat(string $label, int|string $value, string $description): array

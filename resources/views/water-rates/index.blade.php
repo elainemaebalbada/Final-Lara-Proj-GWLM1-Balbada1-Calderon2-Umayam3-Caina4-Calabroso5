@@ -330,7 +330,7 @@
 
                             @if (auth()->user()->isAdmin())
 
-                                <th scope="col" class="px-4 py-3 text-right whitespace-nowrap">
+                                <th scope="col" class="px-4 py-3 text-left whitespace-nowrap">
                                     Actions
                                 </th>
 
@@ -418,9 +418,9 @@
                                 {{-- Administrator actions --}}
                                 @if (auth()->user()->isAdmin())
 
-                                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                                    <td class="px-4 py-3 text-left whitespace-nowrap">
 
-                                        <div class="flex items-center justify-end gap-3">
+                                        <div class="flex items-center justify-start gap-3">
 
                                             @if ($waterRate->isDraft())
 

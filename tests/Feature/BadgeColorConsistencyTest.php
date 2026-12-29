@@ -32,28 +32,39 @@ class BadgeColorConsistencyTest extends TestCase
     public function test_workflow_statuses_follow_consistent_colors(): void
     {
         $statuses = [
-            'ACTIVE' => 'success',
-            'EXECUTED' => 'success',
-            'PAID' => 'success',
-            'RECONCILED' => 'success',
-
-            'APPROVED' => 'info',
-            'SCHEDULED' => 'info',
-            'ISSUED' => 'info',
-            'RECORDED' => 'info',
-
-            'PENDING' => 'warning',
-            'UNPAID' => 'warning',
-            'PARTIALLY_PAID' => 'warning',
-            'UNDER_REVIEW' => 'warning',
-
-            'INACTIVE' => 'danger',
-            'REJECTED' => 'danger',
-            'OVERDUE' => 'danger',
-            'VOIDED' => 'danger',
-
-            'DRAFT' => 'neutral',
-            'SUPERSEDED' => 'neutral',
+            'ACTIVE' => 'aq-badge-success',
+            'PAID' => 'aq-badge-success',
+            'RECONCILED' => 'aq-badge-success',
+            'COMPLETED' => 'aq-badge-success',
+            'RESOLVED' => 'aq-badge-success',
+            'VALID' => 'aq-badge-success',
+            'EXECUTED' => 'aq-badge-success',
+            'APPROVED' => 'aq-badge-info',
+            'SUBMITTED' => 'aq-badge-info',
+            'ISSUED' => 'aq-badge-info',
+            'SCHEDULED' => 'aq-badge-info',
+            'RECORDED' => 'aq-badge-info',
+            'REPORTED' => 'aq-badge-info',
+            'PENDING' => 'aq-badge-warning',
+            'PENDING_APPROVAL' => 'aq-badge-warning',
+            'UNPAID' => 'aq-badge-warning',
+            'FLAGGED' => 'aq-badge-warning',
+            'OPEN' => 'aq-badge-warning',
+            'UNDER_INSPECTION' => 'aq-badge-warning',
+            'INACTIVE' => 'aq-badge-danger',
+            'OVERDUE' => 'aq-badge-danger',
+            'REJECTED' => 'aq-badge-danger',
+            'REVERSED' => 'aq-badge-danger',
+            'VOIDED' => 'aq-badge-danger',
+            'DRAFT' => 'aq-badge-neutral',
+            'BILLED' => 'bg-teal-100 text-teal-800',
+            'PARTIALLY_PAID' => 'bg-sky-100 text-sky-800',
+            'UNDER_REVIEW' => 'bg-violet-100 text-violet-800',
+            'SUPERSEDED' => 'bg-violet-100 text-violet-800',
+            'REPLACED' => 'bg-violet-100 text-violet-800',
+            'DISCONNECTED' => 'bg-orange-100 text-orange-800',
+            'DISCREPANCY' => 'bg-orange-100 text-orange-800',
+            'CANCELLED' => 'bg-slate-600 text-white',
         ];
 
         foreach ($statuses as $status => $expected) {
@@ -61,7 +72,7 @@ class BadgeColorConsistencyTest extends TestCase
                 '<x-status-badge :status="$status" />',
                 compact('status')
             )
-                ->assertSee('aq-badge-'.$expected);
+                ->assertSee($expected);
         }
     }
 

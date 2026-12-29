@@ -1,38 +1,18 @@
 <x-app-layout>
 
-    <div class="space-y-6">
+    <div class="aq-detail-page space-y-4">
 
         {{-- Page Heading --}}
-        <x-page-heading
-            title="Concessionaire Details"
-            description="View registered customer and meter information."
-        />
+        <x-page-heading title="Concessionaire Details" description="View registered customer and meter information.">
+            <x-slot name="actions">
+                @if (auth()->user()->isAdmin())
+                    <a href="{{ route('concessionaires.edit', $concessionaire->meter_number) }}" class="aq-button-primary aq-detail-action">Edit Concessionaire</a>
+                @endif
+                <x-detail-back :href="route('concessionaires.index')">Back to Concessionaires</x-detail-back>
+            </x-slot>
+        </x-page-heading>
 
-        {{-- Page Actions --}}
-        <div class="flex flex-wrap items-center justify-between gap-3">
 
-            {{-- Back Button --}}
-            <a
-                href="{{ route('concessionaires.index') }}"
-                class="inline-flex items-center gap-2 text-sm font-semibold
-                       text-aquora-700 hover:text-aquora-900"
-            >
-                ← Back to Concessionaires
-            </a>
-
-            {{-- Edit Button: Administrator Only --}}
-            @if (auth()->user()->isAdmin())
-                <a
-                    href="{{ route('concessionaires.edit', $concessionaire->meter_number) }}"
-                    class="inline-flex items-center rounded-lg
-                           bg-aquora-700 px-4 py-2.5 text-sm
-                           font-semibold text-white hover:bg-aquora-800"
-                >
-                    Edit Concessionaire
-                </a>
-            @endif
-
-        </div>
 
 
         {{-- ========================================== --}}
@@ -44,7 +24,7 @@
             description="Registered meter details and current status."
         >
 
-            <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div class="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
 
                 {{-- Meter Number --}}
                 <div>
@@ -106,7 +86,7 @@
             description="Customer and contact information."
         >
 
-            <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <div class="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
 
                 {{-- Full Name --}}
                 <div>
@@ -157,7 +137,7 @@
             description="Information about the connected water service."
         >
 
-            <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <div class="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
 
                 {{-- Connection Number --}}
                 <div>
@@ -241,7 +221,7 @@
             description="Record creation details."
         >
 
-            <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <div class="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
 
                 {{-- Registered By --}}
                 <div>

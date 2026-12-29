@@ -413,15 +413,15 @@
                                 <div>Tier</div>
 
                                 <div>
-                                    Lower (m&sup3;)
+                                    Lower (<span class="normal-case">m&sup3;</span>)
                                 </div>
 
                                 <div>
-                                    Upper (m&sup3;)
+                                    Upper (<span class="normal-case">m&sup3;</span>)
                                 </div>
 
                                 <div>
-                                    Rate (PHP/m&sup3;)
+                                    Rate (PHP/<span class="normal-case">m&sup3;</span>)
                                     <span class="text-red-500">*</span>
                                 </div>
 

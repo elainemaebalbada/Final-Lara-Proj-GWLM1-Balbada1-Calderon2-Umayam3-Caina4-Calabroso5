@@ -38,7 +38,7 @@ class AuditRecordLabel
 
             null, '' => 'Unknown Record Type',
 
-            default => Str::headline($entityType),
+            default => Str::headline($entityType === strtoupper($entityType) ? strtolower($entityType) : $entityType),
         };
     }
 

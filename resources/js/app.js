@@ -75,7 +75,7 @@ function initializeEmployeeChart() {
 }
 
 function initializeOperationalChart() {
-    const canvas = document.getElementById('operational-distribution-chart');
+    const canvas = document.querySelector('canvas#operational-distribution-chart');
     if (!canvas || Chart.getChart(canvas)) return;
 
     const labels = JSON.parse(canvas.dataset.labels);

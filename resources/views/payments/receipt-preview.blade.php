@@ -71,7 +71,7 @@
     ];
 @endphp
 
-<div class="w-full max-w-none space-y-4">
+<div class="aq-payment-page aq-payment-detail w-full space-y-4">
 
     {{-- Preview controls --}}
     <div class="no-print flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -88,12 +88,9 @@
 
         <div class="flex flex-wrap items-center gap-2">
 
-            <a
-                href="{{ route('payments.index', ['tab' => 'receipts']) }}"
-                class="aq-button-secondary !px-3 !py-2 !text-xs"
-            >
+            <x-detail-back :href="route('payments.index', ['tab' => 'receipts'])">
                 Back to Receipts
-            </a>
+            </x-detail-back>
 
             <button
                 type="button"

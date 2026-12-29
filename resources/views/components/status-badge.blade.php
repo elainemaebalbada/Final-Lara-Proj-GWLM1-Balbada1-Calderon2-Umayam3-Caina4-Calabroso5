@@ -27,26 +27,44 @@
         'ISSUED',
         'SCHEDULED',
         'RECORDED',
-        'BILLED'
+        'REPORTED'
             => 'aq-badge-info',
 
         'PENDING',
         'PENDING_APPROVAL',
         'UNPAID',
-        'PARTIALLY_PAID',
         'FLAGGED',
         'OPEN',
-        'UNDER_REVIEW'
+        'UNDER_INSPECTION'
             => 'aq-badge-warning',
 
         'INACTIVE',
         'OVERDUE',
         'REJECTED',
-        'CANCELLED',
         'REVERSED',
-        'DISCREPANCY',
         'VOIDED'
             => 'aq-badge-danger',
+
+        'DRAFT'
+            => 'aq-badge-neutral',
+
+        'BILLED'
+            => 'bg-teal-100 text-teal-800',
+
+        'PARTIALLY_PAID'
+            => 'bg-sky-100 text-sky-800',
+
+        'UNDER_REVIEW',
+        'SUPERSEDED',
+        'REPLACED'
+            => 'bg-violet-100 text-violet-800',
+
+        'DISCONNECTED',
+        'DISCREPANCY'
+            => 'bg-orange-100 text-orange-800',
+
+        'CANCELLED'
+            => 'bg-slate-600 text-white',
 
         default => 'aq-badge-neutral',
     };
@@ -58,7 +76,7 @@
 @endphp
 
 <span {{ $attributes->class([
-    'aq-badge whitespace-nowrap',
+    'aq-badge aq-status-badge whitespace-nowrap',
     $variant,
 ]) }}>
     {{ $display }}

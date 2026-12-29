@@ -247,7 +247,7 @@
                                     {{ $serviceConnection->current_ownership_version }}
                                 </td>
 
-                                <td class="px-4 py-3 text-right whitespace-nowrap">
+                                <td class="px-4 py-3 text-left whitespace-nowrap">
 
                                     <a
                                         href="{{ route('service-connections.show', $serviceConnection) }}"

@@ -246,7 +246,7 @@
                                 Status
                             </th>
 
-                            <th scope="col" class="px-4 py-3 text-right whitespace-nowrap">
+                            <th scope="col" class="px-4 py-3 text-left whitespace-nowrap">
                                 Action
                             </th>
 
@@ -296,23 +296,12 @@
                                 {{-- Status --}}
                                 <td class="px-4 py-3 whitespace-nowrap">
 
-                                    @php
-                                        $badgeVariant = match ($issue->status) {
-                                            \App\Enums\MeterIssueStatus::REPORTED => 'aq-badge-info',
-                                            \App\Enums\MeterIssueStatus::UNDER_INSPECTION => 'aq-badge-warning',
-                                            \App\Enums\MeterIssueStatus::RESOLVED => 'aq-badge-success',
-                                            \App\Enums\MeterIssueStatus::CANCELLED => 'aq-badge-neutral',
-                                        };
-                                    @endphp
-
-                                    <span class="aq-badge whitespace-nowrap {{ $badgeVariant }}">
-                                        {{ $issue->status->label() }}
-                                    </span>
+                                    <x-status-badge :status="$issue->status" :label="$issue->status->label()" />
 
                                 </td>
 
                                 {{-- Action --}}
-                                <td class="px-4 py-3 text-right whitespace-nowrap">
+                                <td class="px-4 py-3 text-left whitespace-nowrap">
 
                                     <a
                                         href="{{ route('meter-issues.show', $issue) }}"

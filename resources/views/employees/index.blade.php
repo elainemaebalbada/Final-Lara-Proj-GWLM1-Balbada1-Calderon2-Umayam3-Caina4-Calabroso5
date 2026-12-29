@@ -397,7 +397,7 @@
                                     Last Login
                                 </th>
 
-                                <th role="columnheader" scope="col" class="px-4 py-3 text-right">
+                                <th role="columnheader" scope="col" class="px-4 py-3 text-left">
                                     Actions
                                 </th>
 
@@ -478,7 +478,7 @@
                                         <x-role-badge
                                             :role="$employee->role"
                                             :label="$employee->role?->label() ?? 'Unassigned'"
-                                            class="min-w-[90px] justify-center"
+                                            class="aq-status-badge"
                                         />
 
                                     </td>
@@ -542,7 +542,7 @@
                                     </td>
 
                                     {{-- Actions --}}
-                                    <td role="cell" class="aq-record-action px-4 py-3 text-right">
+                                    <td role="cell" class="aq-record-action px-4 py-3 text-left">
 
                                         <a
                                             href="{{ route('users.edit', $employee) }}"
