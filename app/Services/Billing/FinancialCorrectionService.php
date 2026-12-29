@@ -19,7 +19,6 @@ use App\Services\Reconciliation\ReconciliationService;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /** Approved actions only: never overwrite issued amounts, allocations or snapshots. */
 final class FinancialCorrectionService
@@ -227,16 +226,7 @@ final class FinancialCorrectionService
             'voided_by' => $actor->id, 'voided_at' => $time,
         ]);
         $payment->update(['status' => Payment::STATUS_REVERSED]);
-        // Reconciliation is delivered in the next member handoff. Before
-        // that schema exists, there cannot be remittance links to invalidate.
-        // If any reconciliation schema or service is present, require the
-        // full reconciliation callback; a missing dependency rolls back.
-        if (class_exists(ReconciliationService::class)
-            || Schema::hasTable('remittances')
-            || Schema::hasTable('remittance_payments')
-            || Schema::hasTable('reconciliation_discrepancies')) {
-            app(ReconciliationService::class)->recordPaymentReversal($actor, $payment, $ipAddress);
-        }
+        app(ReconciliationService::class)->recordPaymentReversal($actor, $payment, $ipAddress);
         foreach ($payment->allocations as $allocation) {
             $this->balances->calculate($allocation->bill_id);
         }

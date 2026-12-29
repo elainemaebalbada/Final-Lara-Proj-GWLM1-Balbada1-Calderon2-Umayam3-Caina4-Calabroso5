@@ -830,4 +830,42 @@ class BillingIssuanceIntegrationTest extends TestCase
         $this->assertSame('12.000', $bill->tariff_snapshot['previously_consumed']);
         $this->assertSame([$oldBill->id], $bill->tariff_snapshot['preceding_bill_ids']);
     }
+
+    public function test_replacement_bill_flows_into_payment_remittance_reconciliation_and_reporting(): void
+    {
+        $regular = $this->makeReading(overrides: ['current_reading' => '10.000', 'consumption' => '10.000']);
+        app(\App\Services\MeterReplacementService::class)->replace([
+            'old_meter_number' => $regular->meter_number, 'new_meter_number' => '00012346',
+            'replacement_date' => '2026-06-12', 'old_final_reading' => '12.000',
+            'new_initial_reading' => '100.000', 'reason' => 'Authorized replacement.',
+        ], $this->admin);
+        $reading = $this->submitLifecycleRegular('00012346', '2026-06-15', '108.000');
+        $preview = $this->finalPreview($reading);
+        $bill = app(BillingService::class)->generate($this->treasurer, $reading->id, $preview['fingerprint']);
+        $this->assertSame('350.00', $bill->total_amount);
+        $collector = User::factory()->collector()->create();
+        $payments = app(\App\Services\Billing\PaymentService::class);
+        $data = ['method' => 'CASH', 'amount' => '350.00', 'cash_tender' => '350.00'];
+        $plan = $payments->preview($collector, $bill->service_connection_id, 1, $data);
+        $payment = $payments->record($collector, $bill->service_connection_id, 1, $data, $plan['fingerprint']);
+        $this->assertSame('0.00', app(\App\Services\Billing\BillBalanceService::class)->calculate($bill)['outstanding_balance']);
+
+        $date = now('Asia/Manila')->toDateString();
+        $declared = ['declared_cash' => '350.00', 'declared_ewallet' => '0.00', 'declared_bank_transfer' => '0.00'];
+        $remittances = app(\App\Services\Reconciliation\RemittanceService::class);
+        $plan = $remittances->preview($collector, $date, [$payment->id], $declared);
+        $remittance = $remittances->submit($collector, $date, [$payment->id], $declared, $plan['fingerprint']);
+        $this->assertSame('350.00', $remittance->expected_cash);
+        $reconciliation = app(\App\Services\Reconciliation\ReconciliationService::class);
+        $remittance = $reconciliation->verify($this->treasurer, $remittance->id, '350.00', []);
+        $this->assertSame(\App\Enums\RemittanceStatus::RECONCILED, $remittance->status);
+        $reports = app(\App\Services\Reports\ReportService::class);
+        $collection = $reports->getCollectionSummary($this->admin, $date, $date);
+        $summary = $reports->getReconciliationSummary($this->admin, $date, $date);
+        $this->assertSame('350.00', $collection['totals']['gross']);
+        $this->assertCount(1, $collection['valid_payments']);
+        $this->assertSame('350.00', $summary['totals']['reconciled_collections']);
+        $this->assertSame('0.00', $summary['totals']['pending_reconciliation']);
+        $this->assertSame('0.00', app(\App\Services\Billing\BillBalanceService::class)->calculate($bill->fresh())['outstanding_balance']);
+    }
 }

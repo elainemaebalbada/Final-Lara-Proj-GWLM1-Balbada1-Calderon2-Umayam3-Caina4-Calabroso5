@@ -94,6 +94,11 @@ class Payment extends FinancialRecord
         return $this->hasOne(PaymentReversal::class);
     }
 
+    public function remittanceLinks(): HasMany
+    {
+        return $this->hasMany(RemittancePayment::class);
+    }
+
     public function refunds(): HasMany
     {
         return $this->hasMany(Refund::class);

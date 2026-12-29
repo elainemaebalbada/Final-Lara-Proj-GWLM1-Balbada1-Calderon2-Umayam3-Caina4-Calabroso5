@@ -5,8 +5,10 @@ namespace App\Services;
 use App\Rules\PhilippineMobileNumber;
 use App\Enums\CorrectionStatus;
 use App\Models\CorrectionRequest;
+use App\Models\Remittance;
 use App\Models\User;
 use App\Services\Billing\FinancialCorrectionService;
+use App\Services\Reconciliation\RemittanceCorrectionService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -75,7 +77,7 @@ class CorrectionService
 
             if (in_array($correctionType, [
                 FinancialCorrectionService::ADJUSTMENT, FinancialCorrectionService::REVERSAL,
-                FinancialCorrectionService::CANCELLATION,
+                FinancialCorrectionService::CANCELLATION, RemittanceCorrectionService::VOID,
             ], true) && ! ($requester->isCollector() || $requester->isTreasurer())) {
                 throw new AuthorizationException('Only authorized financial staff can request financial corrections.');
             }
@@ -198,6 +200,9 @@ class CorrectionService
         if (FinancialCorrectionService::supports($candidate)) {
             return app(FinancialCorrectionService::class)->execute($executor, $correctionRequestId, $ipAddress);
         }
+        if (RemittanceCorrectionService::supports($candidate)) {
+            return app(RemittanceCorrectionService::class)->execute($executor, $correctionRequestId, $ipAddress);
+        }
 
         return DB::transaction(function () use (
             $executor,
@@ -317,6 +322,15 @@ class CorrectionService
                 throw new AuthorizationException(
                     'Administrators cannot approve their own correction requests.'
                 );
+            }
+
+            if ($decision === CorrectionStatus::APPROVED && RemittanceCorrectionService::supports($correctionRequest)) {
+                if (! ctype_digit((string) $correctionRequest->entity_key) || (int) $correctionRequest->entity_key < 1) {
+                    throw ValidationException::withMessages(['correction' => 'Invalid remittance correction target.']);
+                }
+                if (Remittance::query()->whereKey((int) $correctionRequest->entity_key)->where('collector_id', $reviewer->id)->exists()) {
+                    throw new AuthorizationException('Administrators cannot approve the void of their own remittance.');
+                }
             }
 
             if (! $correctionRequest->canBeReviewed()) {
