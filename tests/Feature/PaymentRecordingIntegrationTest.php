@@ -537,4 +537,57 @@ class PaymentRecordingIntegrationTest extends TestCase
         $this->assertSame('AQ-PAY-202607-00001', $payment->number);
         $this->assertSame('AQ-RCT-202607-00001', $payment->validReceipt->number);
     }
+
+    public function test_payment_workspace_records_and_displays_real_receipt(): void
+    {
+        $bill = $this->bill();
+        $input = $this->cash() + ['bill_id' => $bill->id];
+        $this->actingAs($this->collector)
+            ->get(route('payments.index', ['tab'=>'record','bill_id'=>$bill->id]))
+            ->assertOk()->assertSee($bill->number);
+        $response = $this->post(route('payments.preview'), $input)
+            ->assertOk()->assertViewIs('payments.confirm')->assertSee($bill->number);
+        $this->assertDatabaseCount('payments', 0);
+        $plan = $response->viewData('plan');
+        $this->post(route('payments.store'), $input + ['fingerprint'=>$plan['fingerprint']])
+            ->assertRedirect();
+        $payment = Payment::query()->sole();
+        $receipt = Receipt::query()->sole();
+        $this->get(route('payments.show', $payment))->assertOk()->assertSee($receipt->number);
+        $this->get(route('receipts.show', $receipt))->assertOk()->assertSee($receipt->number)
+            ->assertSee('Sample Customer')->assertDontSee('DESIGN PREVIEW');
+        $this->get(route('payments.index'))->assertOk()->assertSee($payment->number);
+        $this->get(route('payments.index',['tab'=>'receipts']))->assertOk()->assertSee($receipt->number);
+    }
+
+    public function test_workspace_rejects_changed_payment_after_preview(): void
+    {
+        $bill = $this->bill();
+        $input = $this->cash() + ['bill_id'=>$bill->id];
+        $response = $this->actingAs($this->collector)->post(route('payments.preview'), $input)->assertOk();
+        $input['amount'] = '60.00';
+        $this->post(route('payments.store'), $input + ['fingerprint'=>$response->viewData('plan')['fingerprint']])
+            ->assertSessionHasErrors('preview');
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_workspace_denies_unauthorized_payment_actions(): void
+    {
+        $bill = $this->bill();
+        $input = $this->cash() + ['bill_id'=>$bill->id];
+        $this->actingAs($this->treasurer)->post(route('payments.preview'), $input)->assertForbidden();
+        $this->post(route('payments.store'), $input + ['fingerprint'=>str_repeat('a',64)])->assertForbidden();
+        $payment = $this->record($this->cash());
+        $this->actingAs(User::factory()->meterReader()->create())
+            ->get(route('payments.show',$payment))->assertForbidden();
+        $this->get(route('receipts.show',$payment->validReceipt))->assertForbidden();
+    }
+
+    public function test_workspace_refuses_admin_recording_without_reason(): void
+    {
+        $bill = $this->bill();
+        $this->actingAs($this->admin)->post(route('payments.preview'), $this->cash() + ['bill_id'=>$bill->id])
+            ->assertSessionHasErrors('override_reason');
+        $this->assertDatabaseCount('payments', 0);
+    }
 }

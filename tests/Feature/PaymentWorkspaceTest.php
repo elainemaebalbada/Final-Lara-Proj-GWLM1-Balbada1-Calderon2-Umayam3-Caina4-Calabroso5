@@ -101,13 +101,13 @@ class PaymentWorkspaceTest extends TestCase
             ->assertNotFound();
     }
 
-    public function test_unavailable_payment_data_is_explicit(): void
+    public function test_empty_payment_data_is_explicit(): void
     {
         $this->actingAs(User::factory()->admin()->create())
             ->get(route('payments.index'))
             ->assertOk()
-            ->assertViewHas('dataAvailable', false)
-            ->assertSee('Payment data integration pending')
+            ->assertViewHas('dataAvailable', true)
+            ->assertDontSee('Payment data integration pending')
             ->assertSee('No payment data available.')
             ->assertDontSee('Sample data only');
     }
@@ -127,7 +127,7 @@ class PaymentWorkspaceTest extends TestCase
             ->assertSee('Transaction Reference');
     }
 
-    public function test_payment_recording_is_not_yet_available(): void
+    public function test_index_does_not_accept_post(): void
     {
         $this->actingAs(User::factory()->collector()->create())
             ->post(route('payments.index'))

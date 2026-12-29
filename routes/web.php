@@ -31,6 +31,13 @@ Route::middleware([
         \App\Http\Controllers\PaymentController::class,
         'index',
     ])->name('payments.index');
+    Route::post('/payments/preview', [\App\Http\Controllers\PaymentController::class, 'preview'])->name('payments.preview');
+    Route::post('/payments/record', [\App\Http\Controllers\PaymentController::class, 'store'])->name('payments.store');
+    Route::get('/payments/{payment}', [\App\Http\Controllers\PaymentController::class, 'show'])->name('payments.show');
+    Route::get('/receipts/{receipt}', [\App\Http\Controllers\PaymentController::class, 'receipt'])->name('receipts.show');
+    Route::post('/payments/{payment}/reversal', [\App\Http\Controllers\PaymentController::class, 'reversal'])->name('payments.reversal');
+    Route::post('/payments/{payment}/refunds', [\App\Http\Controllers\PaymentController::class, 'requestRefund'])->name('payments.refunds.store');
+    Route::post('/refunds/{refund}/transition', [\App\Http\Controllers\PaymentController::class, 'transitionRefund'])->name('refunds.transition');
 
 
 
