@@ -70,10 +70,10 @@
                 class="min-w-0 w-full"
                 :title="$employee->isAdmin()
                     ? 'Active Employee Distribution'
-                    : 'Operational Overview'"
+                    : $operationalChart['title']"
                 :description="$employee->isAdmin()
                     ? 'Active accounts by employee designation'
-                    : 'Your operational statistics will appear here'"
+                    : $operationalChart['description']"
             >
                 @if ($employeeDistribution !== null)
                     @if (array_sum($employeeDistribution['values']) > 0)
@@ -154,10 +154,25 @@
                         />
                     @endif
                 @else
-                    <x-empty-state
-                        title="Operational modules under development"
-                        description="Live statistics and charts will become available after the assigned modules are integrated."
-                    />
+                    @if (collect($operationalChart['values'])->contains(fn ($value) => (float) $value > 0))
+                        <div class="relative h-48 w-full">
+                            <canvas id="operational-distribution-chart"
+                                data-labels="{{ json_encode($operationalChart['labels']) }}"
+                                data-values="{{ json_encode($operationalChart['values']) }}"
+                                data-unit="{{ $operationalChart['unit'] }}"
+                                role="img" aria-label="{{ $operationalChart['title'] }}"></canvas>
+                        </div>
+                    @else
+                        <p class="py-4 text-sm text-slate-500">No matching activity or balances for this summary.</p>
+                    @endif
+                    <dl class="mt-3 space-y-2 text-sm">
+                        @foreach ($operationalChart['labels'] as $index => $label)
+                            <div class="flex items-center justify-between gap-2">
+                                <dt class="text-slate-600">{{ $label }}</dt>
+                                <dd class="font-semibold tabular-nums text-aquora-900">{{ $operationalChart['unit'] === 'PHP' ? '₱' : '' }}{{ $operationalChart['values'][$index] }}</dd>
+                            </div>
+                        @endforeach
+                    </dl>
                 @endif
             </x-card>
 
@@ -189,7 +204,8 @@
                         default => [
                             ['Concessionaires', 'concessionaires.index'],
                             ['Meter Readings', 'meter-readings.index'],
-                            ['Correction Requests', 'correction-requests.index'],
+                            ['Operational Reports', 'operational-reports.index'],
+                            ['My Corrections', 'staff-corrections.index'],
                         ],
                     };
 

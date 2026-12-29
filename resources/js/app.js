@@ -24,7 +24,7 @@ window.Aquora = {
     },
 };
 
-function initializeDashboardCharts() {
+function initializeEmployeeChart() {
     const canvas = document.getElementById(
         'employee-distribution-chart'
     );
@@ -72,6 +72,41 @@ function initializeDashboardCharts() {
             },
         },
     });
+}
+
+function initializeOperationalChart() {
+    const canvas = document.getElementById('operational-distribution-chart');
+    if (!canvas || Chart.getChart(canvas)) return;
+
+    const labels = JSON.parse(canvas.dataset.labels);
+    const values = JSON.parse(canvas.dataset.values).map(Number);
+    if (labels.length !== values.length || !values.every(value => Number.isFinite(value) && value >= 0)) return;
+
+    new Chart(canvas, {
+        type: 'bar',
+        data: {
+            labels,
+            datasets: [{
+                label: canvas.dataset.unit === 'PHP' ? 'Amount (PHP)' : 'Records',
+                data: values,
+                backgroundColor: '#0d9488',
+                borderRadius: 5,
+            }],
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                y: { beginAtZero: true, ticks: canvas.dataset.unit === 'records' ? { precision: 0 } : {} },
+            },
+        },
+    });
+}
+
+function initializeDashboardCharts() {
+    initializeEmployeeChart();
+    initializeOperationalChart();
 }
 
 Alpine.data('aquoraWorkspace', workspace);

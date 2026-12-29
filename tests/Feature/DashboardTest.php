@@ -90,7 +90,7 @@ class DashboardTest extends TestCase
         );
     }
 
-    public function test_unimplemented_statistics_are_not_fake_values(): void
+    public function test_empty_collector_dashboard_displays_real_zero_totals(): void
     {
         $collector = User::factory()->collector()->create();
 
@@ -103,7 +103,7 @@ class DashboardTest extends TestCase
             'statistics',
             fn ($statistics) =>
                 collect($statistics)->every(
-                    fn ($statistic) => $statistic['value'] === null
+                    fn ($statistic) => $statistic['value'] === 0 || $statistic['value'] === '₱0.00'
                 )
         );
     }

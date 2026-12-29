@@ -147,4 +147,18 @@ class OperationalReportIntegrationTest extends TestCase
         $this->getJson(route('operational-reports.export',['tab'=>'issues','filters'=>['actor_id'=>1]]))->assertUnprocessable();
         $this->getJson(route('operational-reports.print',['tab'=>'master','from'=>'2026-06-01']))->assertUnprocessable();
     }
+
+    public function test_meter_reader_dashboard_counts_only_own_readings_and_open_issues(): void
+    {
+        $reader = User::factory()->meterReader()->create();
+        $other = User::factory()->meterReader()->create();
+        $this->reading($reader,'2026-06-01','2026-06-20','47.123');
+        $this->reading($other,'2026-05-01','2026-06-20','91.456');
+        $this->issue($reader,'LEAKAGE');
+        $this->issue($other,'TAMPERING');
+        $this->actingAs($reader)->get(route('dashboard'))->assertOk()
+            ->assertViewHas('statistics', fn ($statistics) => array_column($statistics,'value') === [1,1,0,1])
+            ->assertViewHas('operationalChart', fn ($chart) => array_sum($chart['values']) === 1)
+            ->assertSee('operational-distribution-chart')->assertDontSee('Monthly Billing');
+    }
 }

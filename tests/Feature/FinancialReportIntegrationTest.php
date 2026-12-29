@@ -622,4 +622,34 @@ class FinancialReportIntegrationTest extends TestCase
             ->assertOk()->assertSee($own->number)->assertSee('NOT_SUBMITTED');
         $this->get(route('reports.export', $query))->assertOk()->assertSee($own->number);
     }
+
+    public function test_admin_dashboard_reflects_live_connection_billing_and_collection_totals(): void
+    {
+        $this->bill();
+        $this->pay('40.00');
+        $this->actingAs($this->admin)->get(route('dashboard'))->assertOk()
+            ->assertViewHas('statistics', fn ($statistics) => array_column($statistics, 'value') === [3, 1, '₱150.00', '₱40.00']);
+    }
+
+    public function test_collector_dashboard_counts_only_own_valid_payments_and_unsubmitted_collections(): void
+    {
+        $this->bill();
+        $this->pay('40.00');
+        $this->payment(User::factory()->collector()->create(), '50.00');
+        $this->actingAs($this->collector)->get(route('dashboard'))->assertOk()
+            ->assertViewHas('statistics', fn ($statistics) => array_column($statistics, 'value') === ['₱40.00', 1, '₱40.00', '₱40.00'])
+            ->assertViewHas('operationalChart', fn ($chart) => $chart['values'] === ['40.00','0.00','0.00'])
+            ->assertSee('operational-distribution-chart')->assertDontSee('₱90.00');
+    }
+
+    public function test_treasurer_dashboard_matches_billing_aging_and_pending_reconciliation(): void
+    {
+        $this->bill();
+        $first = $this->pay('50.00');
+        $this->pay('40.00');
+        $this->verify($this->remittance($first));
+        $this->actingAs($this->treasurer)->get(route('dashboard'))->assertOk()
+            ->assertViewHas('statistics', fn ($statistics) => array_column($statistics, 'value') === ['₱150.00','₱60.00','₱40.00',0])
+            ->assertViewHas('operationalChart', fn ($chart) => $chart['values'] === ['60.00','0.00','0.00','0.00','0.00']);
+    }
 }
