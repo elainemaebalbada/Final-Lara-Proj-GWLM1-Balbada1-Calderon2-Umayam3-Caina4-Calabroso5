@@ -9,6 +9,9 @@ use App\Enums\ReadingType;
 use App\Models\Bill;
 use App\Models\Concessionaire;
 use App\Models\ConcessionaireClassification;
+use App\Models\ConnectionStatusHistory;
+use App\Models\OwnershipHistory;
+use App\Models\BillMeterReading;
 use App\Models\MeterReading;
 use App\Models\ServiceConnection;
 use App\Models\SystemSetting;
@@ -29,8 +32,8 @@ use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 /**
- * Regular and evidence-backed catch-up billing. Special readings, uncertain coverage and
- * ownership/replacement/disconnection changes fail closed for later workflows.
+ * Regular, catch-up and evidence-backed lifecycle final billing.
+ * Ambiguous or unsupported observation intervals fail closed.
  */
 final class BillingService
 {
@@ -141,15 +144,16 @@ final class BillingService
             ]);
 
             $bill->rateDetails()->createMany($plan['rates']);
-            $bill->readingLinks()->create([
-                'meter_reading_id' => $readingId,
-                'included_consumption' => $attributes['consumption'],
-            ]);
+            foreach ($attributes['reading_breakdown'] as $evidence) {
+                $bill->readingLinks()->create([
+                    'meter_reading_id' => $evidence['meter_reading_id'],
+                    'included_consumption' => $evidence['consumption'],
+                ]);
+                // Every charge-bearing observation was locked and validated in prepare().
+                MeterReading::query()->findOrFail($evidence['meter_reading_id'])
+                    ->update(['status' => ReadingStatus::BILLED]);
+            }
             $bill->periods()->createMany($plan['coverage']);
-
-            // Locked during preparation; no other authorized path can bill it.
-            $reading = MeterReading::query()->findOrFail($readingId);
-            $reading->update(['status' => ReadingStatus::BILLED]);
 
             $this->audit->record(
                 actor: $actor,
@@ -164,6 +168,7 @@ final class BillingService
                     'bill_type' => $attributes['bill_type'],
                     'covered_periods' => array_column($plan['coverage'], 'billing_period'),
                     'meter_reading_id' => $readingId,
+                    'meter_reading_ids' => array_column($attributes['reading_breakdown'], 'meter_reading_id'),
                     'total_amount' => $bill->total_amount,
                     'due_date' => $attributes['due_date'],
                     'administrator_override' => $actor->isAdmin(),
@@ -185,6 +190,11 @@ final class BillingService
 
         if ((int) $meter->service_connection_id !== (int) $connection->id) {
             $this->reject('reading', 'The meter connection changed. Preview it again.');
+        }
+
+        $reading = MeterReading::query()->lockForUpdate()->findOrFail($readingId);
+        if (in_array($reading->reading_type, [ReadingType::DISCONNECTION_FINAL, ReadingType::CLOSURE_FINAL, ReadingType::OWNERSHIP_TRANSFER], true)) {
+            return $this->prepareFinal($connection, $meter, $reading);
         }
 
         // A regular reading must be on an unchanged first ownership and meter
@@ -334,8 +344,192 @@ final class BillingService
             ];
         }
 
+        $billType = count($coverage) > 1 ? 'CATCH_UP' : 'REGULAR';
+
+        return $this->buildPlan($connection, $meter, $reading, [$reading], $coverage, $classification, $billType);
+    }
+
+    /**
+     * Bill only final observations with explicit A2/A4 lifecycle evidence.
+     * Phase B1 handles a single unambiguous current-month interval on a
+     * single-meter, first-ownership connection. Other cases remain blocked.
+     */
+    private function prepareFinal(ServiceConnection $connection, Concessionaire $meter, MeterReading $reading): array
+    {
+        if ($connection->current_ownership_version !== 1 || $connection->concessionaires()->count() !== 1) {
+            $this->reject('reading', 'Final reading spans a replacement or later ownership; specialized billing is required.');
+        }
+        if (! $reading->isBillable() || $reading->billing_period === null || $reading->consumption === null
+            || $reading->previous_reading === null || ! $reading->verified_by || ! $reading->verified_at) {
+            $this->reject('reading', 'A verified submitted final reading with measured consumption is required.');
+        }
+        $date = $reading->reading_date->format('Y-m-d');
+        $period = $reading->billing_period->format('Y-m-d');
+        $today = CarbonImmutable::now('Asia/Manila');
+        $start = CarbonImmutable::parse($period, 'Asia/Manila');
+        $end = CarbonImmutable::parse($date, 'Asia/Manila');
+        $installation = CarbonImmutable::parse($meter->installation_date->format('Y-m-d'), 'Asia/Manila');
+        if (! BillingPeriod::isValidDate($period) || $period !== $end->format('Y-m-01')
+            || $end->greaterThan($today->startOfDay()) || $end->lessThanOrEqualTo($installation)
+            || $connection->connection_date->format('Y-m-d') > $installation->toDateString()) {
+            $this->reject('reading', 'The final observation date and billing period are inconsistent.');
+        }
+
+        $history = null;
+        $billType = 'FINAL';
+        if ($reading->reading_type === ReadingType::OWNERSHIP_TRANSFER) {
+            $history = OwnershipHistory::query()->where('final_reading_id', $reading->id)->lockForUpdate()->first();
+            if (! $history || $history->status !== OwnershipHistory::PENDING
+                || (int) $history->service_connection_id !== (int) $connection->id
+                || $history->meter_number !== $meter->meter_number
+                || $history->previous_ownership_version !== $connection->current_ownership_version
+                || $history->previous_owner != $meter->only(['first_name', 'middle_name', 'last_name', 'establishment_name', 'contact_number'])
+                || $connection->status !== ConnectionStatus::ACTIVE || $meter->status !== MeterStatus::ACTIVE) {
+                $this->reject('ownership', 'The pending transfer does not match the current previous owner and final reading.');
+            }
+            $billType = 'OWNERSHIP_SEGMENT';
+        } else {
+            $history = ConnectionStatusHistory::query()->where('final_reading_id', $reading->id)->lockForUpdate()->first();
+            $expected = $reading->reading_type === ReadingType::DISCONNECTION_FINAL ? 'DISCONNECTED' : 'INACTIVE';
+            if (! $history || (int) $history->service_connection_id !== (int) $connection->id
+                || $history->meter_number !== $meter->meter_number || $history->new_status !== $expected
+                || $history->effective_at->copy()->setTimezone('Asia/Manila')->toDateString() !== $date
+                || ! in_array($history->previous_status, $expected === 'DISCONNECTED' ? ['ACTIVE'] : ['ACTIVE', 'DISCONNECTED'], true)) {
+                $this->reject('reading', 'Final reading has no matching authorized connection status history.');
+            }
+        }
+
+        // Read the actual chain before this endpoint under the connection lock.
+        // Never silently allocate missing consumption to an invented month.
+        $observations = MeterReading::query()->where('meter_number', $meter->meter_number)
+            ->where('status', '!=', ReadingStatus::VOIDED->value)
+            ->whereDate('reading_date', '<=', $date)
+            ->orderBy('reading_date')->orderBy('id')->lockForUpdate()->get();
+        if ((int) $observations->last()?->id !== (int) $reading->id) {
+            $this->reject('reading', 'Conflicting observations share this final observation date.');
+        }
+        $chain = [$reading];
+        $cursor = $reading;
+        $previous = null;
+        for ($index = $observations->count() - 2; $index >= 0; $index--) {
+            $candidate = $observations[$index];
+            if ((int) $cursor->previous_reading_id !== (int) $candidate->id
+                || $candidate->reading_date->format('Y-m-d') >= $cursor->reading_date->format('Y-m-d')
+                || $candidate->is_abnormal
+                || ! in_array($candidate->status, [ReadingStatus::SUBMITTED, ReadingStatus::BILLED], true)) {
+                $this->reject('reading', 'The actual final reading chain is incomplete or unresolved.');
+            }
+            if ($candidate->reading_type === ReadingType::REGULAR && $candidate->status === ReadingStatus::SUBMITTED
+                && $candidate->billing_period?->format('Y-m-d') === $period
+                && $candidate->reading_date->format('Y-m') === $start->format('Y-m')) {
+                array_unshift($chain, $candidate);
+                $cursor = $candidate;
+                continue;
+            }
+            $previous = $candidate;
+            break;
+        }
+
+        if ($reading->reading_type === ReadingType::CLOSURE_FINAL && $history->previous_status === 'DISCONNECTED'
+            && (! $previous || $previous->reading_type !== ReadingType::DISCONNECTION_FINAL
+                || count($chain) !== 1 || ! BigDecimal::of($reading->consumption)->isZero())) {
+            $this->reject('reading', 'A disconnected closure must follow valid disconnection evidence without unaccounted movement.');
+        }
+
+        $coverageStart = $start;
+        if ($previous === null) {
+            if ($cursor->previous_reading_id !== null || $installation->format('Y-m') !== $start->format('Y-m')) {
+                $this->reject('reading', 'Unresolved earlier billing months require catch-up review.');
+            }
+            $baseline = $meter->initial_reading;
+            $coverageStart = $installation;
+        } else {
+            $baseline = $previous->current_reading;
+            $previousDate = CarbonImmutable::parse($previous->reading_date->format('Y-m-d'), 'Asia/Manila');
+            if ($previous->reading_type === ReadingType::INITIAL) {
+                if ($installation->format('Y-m') !== $start->format('Y-m')
+                    || $previousDate->lessThan($installation) || $previousDate->format('Y-m') !== $start->format('Y-m')
+                    || BigDecimal::of($baseline)->compareTo($meter->initial_reading) !== 0) {
+                    $this->reject('reading', 'The initial baseline or earlier months require review.');
+                }
+                $coverageStart = $installation;
+            } elseif ($previous->reading_type === ReadingType::REGULAR && $previous->status === ReadingStatus::BILLED
+                && $previous->billing_period?->format('Y-m-d') === $start->subMonth()->toDateString()) {
+                if (! $this->hasEffectiveCharge($connection, $previous)) {
+                    $this->reject('reading', 'The prior billed observation has no effective bill evidence.');
+                }
+                if ($previousDate->greaterThan($coverageStart)) {
+                    $coverageStart = $previousDate;
+                }
+            } elseif ($reading->reading_type === ReadingType::CLOSURE_FINAL && $history->previous_status === 'DISCONNECTED'
+                && $previous->reading_type === ReadingType::DISCONNECTION_FINAL && $previous->status === ReadingStatus::BILLED
+                && count($chain) === 1 && BigDecimal::of($reading->consumption)->isZero()
+                && $this->hasEffectiveCharge($connection, $previous)) {
+                if ($previousDate->greaterThan($coverageStart)) {
+                    $coverageStart = $previousDate;
+                }
+            } else {
+                $this->reject('reading', 'An earlier billed segment, reconnection, or unresolved period requires specialized billing review.');
+            }
+        }
+        if ($end->lessThanOrEqualTo($coverageStart)) {
+            $this->reject('coverage', 'The date-only final observation does not define a positive current-month coverage interval.');
+        }
+        foreach ($chain as $item) {
+            if ($item->previous_reading === null || $item->consumption === null
+                || BigDecimal::of($item->previous_reading)->compareTo($baseline) !== 0
+                || BigDecimal::of($item->consumption)->isNegative()
+                || BigDecimal::of($item->current_reading)->minus($baseline)->compareTo($item->consumption) !== 0) {
+                $this->reject('reading', 'Stored consumption does not match the final observation chain.');
+            }
+            $baseline = $item->current_reading;
+        }
+
+        // Other submitted or draft charge-bearing observations before this
+        // endpoint may not be skipped. Verify earlier billed evidence as well.
+        $selected = array_map(fn ($item) => $item->id, $chain);
+        foreach ($observations as $item) {
+            if (! $item->reading_type->isBillable() || in_array($item->id, $selected, true)) {
+                continue;
+            }
+            if ($item->status !== ReadingStatus::BILLED || ! $this->hasEffectiveCharge($connection, $item)) {
+                $this->reject('reading', 'Resolve earlier observation and bill evidence before final billing.');
+            }
+        }
+        $this->coverage->assertAvailable($connection->id, $coverageStart, $end, $selected);
+        $coverage = [[
+            'service_connection_id' => $connection->id, 'billing_period' => $period,
+            'coverage_type' => 'PARTIAL_SEGMENT',
+            'coverage_start' => $coverageStart->utc()->format('Y-m-d H:i:s'),
+            'coverage_end' => $end->utc()->format('Y-m-d H:i:s'),
+        ]];
+        $classification = $this->classifications->resolveForPeriod($meter->meter_number, $period);
+
+        return $this->buildPlan($connection, $meter, $reading, $chain, $coverage, $classification, $billType);
+    }
+
+    private function hasEffectiveCharge(ServiceConnection $connection, MeterReading $reading): bool
+    {
+        $links = BillMeterReading::query()->where('meter_reading_id', $reading->id)
+            ->whereHas('bill', fn ($query) => $query->where('service_connection_id', $connection->id)
+                ->where('ownership_version', $connection->current_ownership_version)
+                ->where('issue_status', Bill::STATUS_ISSUED)->where('issued_at', '<=', CarbonImmutable::now('UTC')))
+            ->get();
+        return $links->count() === 1 && $reading->consumption !== null
+            && BigDecimal::of($links->first()->included_consumption)->compareTo($reading->consumption) === 0;
+    }
+
+    private function buildPlan(ServiceConnection $connection, Concessionaire $meter, MeterReading $reading,
+        array $chargedReadings, array $coverage, ConcessionaireClassification $classification, string $billType): array
+    {
+        $readingId = $reading->id;
+        $period = $reading->billing_period->format('Y-m-d');
+        $today = CarbonImmutable::now('Asia/Manila');
         $eligiblePeriods = count($coverage);
-        $billType = $eligiblePeriods > 1 ? 'CATCH_UP' : 'REGULAR';
+        $consumption = BigDecimal::zero()->toScale(3);
+        foreach ($chargedReadings as $charged) {
+            $consumption = $consumption->plus($charged->consumption);
+        }
 
         // Match activation lock order; check every month under the same
         // classification lock, including scheduled but not yet activated tariffs.
@@ -359,7 +553,7 @@ final class BillingService
         $tiers = $tariff->tiers->map(fn ($tier) => $tier->only(['id', 'tier_order', 'lower_bound', 'upper_bound', 'rate_per_m3']))->all();
 
         try {
-            $calculation = $this->calculator->calculate($reading->consumption, $tiers, $eligiblePeriods);
+            $calculation = $this->calculator->calculate((string) $consumption, $tiers, $eligiblePeriods);
         } catch (InvalidArgumentException $exception) {
             $this->reject('tariff', $exception->getMessage());
         }
@@ -412,15 +606,15 @@ final class BillingService
             'effective_until' => $tariff->effective_until?->format('Y-m-d'),
             'tiers' => $tiers,
         ];
-        $readingEvidence = [[
-            'meter_reading_id' => $readingId,
-            'meter_number' => $meter->meter_number,
-            'previous_reading_id' => $reading->previous_reading_id,
-            'reading_date' => $reading->reading_date->format('Y-m-d'),
-            'previous_reading' => $reading->previous_reading,
-            'current_reading' => $reading->current_reading,
-            'consumption' => $reading->consumption,
-        ]];
+        $readingEvidence = array_map(fn (MeterReading $charged) => [
+            'meter_reading_id' => $charged->id,
+            'meter_number' => $charged->meter_number,
+            'previous_reading_id' => $charged->previous_reading_id,
+            'reading_date' => $charged->reading_date->format('Y-m-d'),
+            'previous_reading' => $charged->previous_reading,
+            'current_reading' => $charged->current_reading,
+            'consumption' => $charged->consumption,
+        ], $chargedReadings);
 
         $replacedBillId = Bill::query()->where('service_connection_id', $connection->id)
             ->where('ownership_version', $connection->current_ownership_version)
@@ -434,7 +628,7 @@ final class BillingService
                 'meter_number' => $meter->meter_number,
                 'classification_id' => $classification->id,
                 'water_rate_id' => $tariff->id,
-                'ownership_version' => 1,
+                'ownership_version' => (int) $connection->current_ownership_version,
                 'billing_period' => $period,
                 'bill_type' => $billType,
                 'replaces_bill_id' => $replacedBillId,
