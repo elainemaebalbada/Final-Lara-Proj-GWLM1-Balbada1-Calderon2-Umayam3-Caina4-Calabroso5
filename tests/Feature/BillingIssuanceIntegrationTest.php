@@ -730,4 +730,104 @@ class BillingIssuanceIntegrationTest extends TestCase
         $this->assertSame(ReadingStatus::SUBMITTED, $final->fresh()->status);
     }
 
+
+    private function submitLifecycleRegular(string $meter, string $date, string $measurement): MeterReading
+    {
+        $reader = User::factory()->meterReader()->create();
+        $service = app(MeterReadingService::class);
+        $draft = $service->createDraft([
+            'meter_number' => $meter, 'billing_period' => substr($date, 0, 7).'-01',
+            'reading_date' => $date, 'current_reading' => $measurement,
+        ], $reader);
+        return $service->submit($draft, $reader);
+    }
+
+    public function test_replacement_bills_both_meters_with_single_monthly_tier_allowance(): void
+    {
+        $regular = $this->makeReading(overrides: ['current_reading' => '10.000', 'consumption' => '10.000']);
+        $replacement = app(\App\Services\MeterReplacementService::class)->replace([
+            'old_meter_number' => $regular->meter_number, 'new_meter_number' => '00012346',
+            'replacement_date' => '2026-06-12', 'old_final_reading' => '12.000',
+            'new_initial_reading' => '100.000', 'reason' => 'Authorized replacement.',
+        ], $this->admin);
+        $new = $this->submitLifecycleRegular('00012346', '2026-06-15', '108.000');
+        $this->assertSame('8.000', $new->consumption);
+        $preview = $this->finalPreview($new);
+        $bill = app(BillingService::class)->generate($this->treasurer, $new->id, $preview['fingerprint']);
+        $this->assertSame('20.000', $bill->consumption);
+        $this->assertSame('350.00', $bill->total_amount);
+        $this->assertCount(3, $bill->readingLinks);
+        $this->assertSame(ReadingStatus::BILLED, $regular->fresh()->status);
+        $this->assertSame(ReadingStatus::BILLED, $replacement->finalReading->fresh()->status);
+        $this->assertSame(ReadingStatus::SUBMITTED, $replacement->baselineReading->fresh()->status);
+        $this->assertSame('0.000', $bill->tariff_snapshot['previously_consumed']);
+    }
+
+    public function test_reconnection_same_month_uses_remaining_progressive_tiers(): void
+    {
+        $regular = $this->makeReading(overrides: ['current_reading' => '10.000', 'consumption' => '10.000']);
+        $final = $this->changeConnectionStatus($regular, 'DISCONNECTED', '12.000');
+        $preview = $this->finalPreview($final);
+        $oldBill = app(BillingService::class)->generate($this->treasurer, $final->id, $preview['fingerprint']);
+        $this->assertSame('190.00', $oldBill->total_amount);
+        $this->travelTo(CarbonImmutable::parse('2026-06-16 10:00:00', 'Asia/Manila'));
+        $baseline = app(MeterReadingService::class)->reconnect([
+            'meter_number' => $regular->meter_number, 'reading_date' => '2026-06-16', 'current_reading' => '12.000',
+        ], $this->admin, 'Authorized reconnection.');
+        $this->travelTo(CarbonImmutable::parse('2026-06-20 10:00:00', 'Asia/Manila'));
+        $new = $this->submitLifecycleRegular($regular->meter_number, '2026-06-20', '20.000');
+        $this->assertSame($baseline->id, (int) $new->previous_reading_id);
+        $this->assertSame($baseline->id, (int) $new->regular_segment_id);
+        $this->assertSame('8.000', $new->consumption);
+        $preview = $this->finalPreview($new);
+        $bill = app(BillingService::class)->generate($this->treasurer, $new->id, $preview['fingerprint']);
+        $this->assertSame('160.00', $bill->total_amount);
+        $this->assertSame('12.000', $bill->tariff_snapshot['previously_consumed']);
+        $this->assertSame([$oldBill->id], $bill->tariff_snapshot['preceding_bill_ids']);
+        $this->assertSame('2026-06-16', $bill->periods->first()->coverage_start->setTimezone('Asia/Manila')->toDateString());
+        $this->assertSame('190.00', $oldBill->fresh()->total_amount);
+
+        // A second regular observation within the same active segment remains forbidden.
+        $reader = User::factory()->meterReader()->create();
+        $this->expectException(ValidationException::class);
+        $this->expectExceptionMessage('A regular reading already exists for this meter and billing period.');
+        app(MeterReadingService::class)->createDraft([
+            'meter_number' => $regular->meter_number, 'billing_period' => '2026-06-01',
+            'reading_date' => '2026-06-20', 'current_reading' => '21.000',
+        ], $reader);
+    }
+
+    public function test_new_owner_same_month_uses_old_owner_tier_consumption_without_double_charging(): void
+    {
+        $regular = $this->makeReading(overrides: ['current_reading' => '10.000', 'consumption' => '10.000']);
+        $meter = $regular->concessionaire;
+        $connection = $meter->serviceConnection;
+        $transfers = app(\App\Services\OwnershipTransferService::class);
+        $pending = $transfers->prepare($meter, $this->admin, [
+            'first_name' => 'New', 'last_name' => 'Customer', 'final_reading' => '12.000',
+            'reason' => 'Authorized ownership transfer.',
+        ]);
+        $final = $pending->finalReading;
+        $preview = $this->finalPreview($final);
+        $oldBill = app(BillingService::class)->generate($this->treasurer, $final->id, $preview['fingerprint']);
+        $this->assertSame('190.00', $oldBill->total_amount);
+        $collector = User::factory()->collector()->create();
+        $payments = app(\App\Services\Billing\PaymentService::class);
+        $data = ['method' => 'CASH', 'amount' => '190.00', 'cash_tender' => '190.00'];
+        $paymentPreview = $payments->preview($collector, $connection->id, 1, $data);
+        $payments->record($collector, $connection->id, 1, $data, $paymentPreview['fingerprint']);
+        $transfers->complete($pending, $this->admin, '12.000');
+        $this->travelTo(CarbonImmutable::parse('2026-06-20 10:00:00', 'Asia/Manila'));
+        $new = $this->submitLifecycleRegular($meter->meter_number, '2026-06-20', '20.000');
+        $this->assertSame($final->id, (int) $new->previous_reading_id);
+        $this->assertSame('8.000', $new->consumption);
+        $preview = $this->finalPreview($new);
+        $bill = app(BillingService::class)->generate($this->treasurer, $new->id, $preview['fingerprint']);
+        $this->assertSame('160.00', $bill->total_amount);
+        $this->assertSame(2, $bill->ownership_version);
+        $this->assertSame('New Customer', $bill->owner_snapshot['full_name']);
+        $this->assertSame('Sample Customer', $oldBill->fresh()->owner_snapshot['full_name']);
+        $this->assertSame('12.000', $bill->tariff_snapshot['previously_consumed']);
+        $this->assertSame([$oldBill->id], $bill->tariff_snapshot['preceding_bill_ids']);
+    }
 }
