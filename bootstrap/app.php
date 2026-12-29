@@ -15,6 +15,13 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        if (getenv('RAILWAY_ENVIRONMENT_ID') && getenv('APP_ENV') === 'production') {
+            $middleware->trustProxies(
+                at: '*',
+                headers: \Illuminate\Http\Request::HEADER_X_FORWARDED_PROTO
+            );
+        }
+
         $middleware->alias([
             'account.active' => EnsureAccountIsActive::class,
             'role' => EnsureUserHasRole::class,
