@@ -7,6 +7,7 @@ use App\Enums\MeterStatus;
 use App\Enums\ReadingStatus;
 use App\Enums\ReadingType;
 use App\Models\Concessionaire;
+use App\Models\ConnectionStatusHistory;
 use App\Models\MeterReading;
 use App\Models\ServiceConnection;
 use App\Models\User;
@@ -30,6 +31,7 @@ final class LifecycleReadingService
         string $measurement,
         string $reason,
         string $field = 'final_reading',
+        string $dateField = 'replacement_date',
     ): MeterReading {
         if (DB::transactionLevel() === 0) {
             throw new LogicException('Final observations require a lifecycle transaction.');
@@ -45,13 +47,17 @@ final class LifecycleReadingService
 
         $connection = ServiceConnection::query()->lockForUpdate()->findOrFail($meter->service_connection_id);
         $meter = Concessionaire::query()->lockForUpdate()->findOrFail($meter->meter_number);
-        if ($meter->status !== MeterStatus::ACTIVE || $connection->status !== ConnectionStatus::ACTIVE) {
-            $this->reject('meter_number', 'Actual final observations require an active meter and connection.');
+        $closingDisconnected = $type === ReadingType::CLOSURE_FINAL
+            && $meter->status === MeterStatus::DISCONNECTED
+            && $connection->status === ConnectionStatus::DISCONNECTED;
+        if (! $closingDisconnected &&
+            ($meter->status !== MeterStatus::ACTIVE || $connection->status !== ConnectionStatus::ACTIVE)) {
+            $this->reject($field, 'Actual final observations require a consistent eligible meter and connection.');
         }
 
         if ($date > now('Asia/Manila')->toDateString()
             || $date <= $meter->installation_date->format('Y-m-d')) {
-            $this->reject('replacement_date', 'The final observation must follow meter installation and cannot be in the future.');
+            $this->reject($dateField, 'The final observation must follow meter installation and cannot be in the future.');
         }
 
         $observations = MeterReading::query()
@@ -66,9 +72,19 @@ final class LifecycleReadingService
 
         $previous = $observations->first();
         if ($previous && $date <= $previous->reading_date->format('Y-m-d')) {
-            $this->reject('replacement_date', 'The final observation must follow all existing effective reading dates.');
+            $this->reject($dateField, 'The final observation must follow all existing effective reading dates.');
         }
-        if ($previous && ! in_array($previous->reading_type, [
+        if ($closingDisconnected) {
+            $history = ConnectionStatusHistory::query()
+                ->where('service_connection_id', $connection->id)
+                ->orderByDesc('effective_at')->orderByDesc('id')->lockForUpdate()->first();
+            if (! $previous || $previous->reading_type !== ReadingType::DISCONNECTION_FINAL
+                || ! $history || $history->new_status !== ConnectionStatus::DISCONNECTED->value
+                || $history->meter_number !== $meter->meter_number
+                || (int) $history->final_reading_id !== (int) $previous->id) {
+                $this->reject($field, 'The disconnection requires linked final reading evidence before closure.');
+            }
+        } elseif ($previous && ! in_array($previous->reading_type, [
             ReadingType::INITIAL, ReadingType::REGULAR, ReadingType::RECONNECTION, ReadingType::OWNERSHIP_TRANSFER,
         ], true)) {
             $this->reject($field, 'The preceding lifecycle observation requires review.');
@@ -82,6 +98,10 @@ final class LifecycleReadingService
         $current = BigDecimal::of($measurement)->toScale(3);
         if ($current->compareTo($baseline) < 0) {
             $this->reject($field, 'The final reading cannot be lower than the latest accepted meter reading.');
+        }
+
+        if ($closingDisconnected && $current->compareTo($baseline) !== 0) {
+            $this->reject($field, 'Unexpected movement while disconnected requires investigation before closure.');
         }
 
         return MeterReading::create([
