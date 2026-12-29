@@ -80,14 +80,14 @@ class BillingWorkspaceTest extends TestCase
             ->assertNotFound();
     }
 
-    public function test_unavailable_billing_data_is_explicit(): void
+    public function test_empty_billing_directory_is_explicit(): void
     {
         $this->actingAs(User::factory()->admin()->create())
             ->get(route('bills.index'))
             ->assertOk()
-            ->assertViewHas('dataAvailable', false)
-            ->assertSee('Billing data integration pending')
-            ->assertSee('No billing data available.')
+            ->assertViewHas('dataAvailable', true)
+            ->assertDontSee('Billing data integration pending')
+            ->assertSee('No bills match your filters.')
             ->assertDontSee('Sample data only');
     }
 

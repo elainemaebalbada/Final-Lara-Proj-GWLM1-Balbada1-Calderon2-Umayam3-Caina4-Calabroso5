@@ -31,6 +31,13 @@ Route::middleware([
         \App\Http\Controllers\PaymentController::class,
         'index',
     ])->name('payments.index');
+    Route::post('/payments/preview', [\App\Http\Controllers\PaymentController::class, 'preview'])->name('payments.preview');
+    Route::post('/payments/record', [\App\Http\Controllers\PaymentController::class, 'store'])->name('payments.store');
+    Route::get('/payments/{payment}', [\App\Http\Controllers\PaymentController::class, 'show'])->name('payments.show');
+    Route::get('/receipts/{receipt}', [\App\Http\Controllers\PaymentController::class, 'receipt'])->name('receipts.show');
+    Route::post('/payments/{payment}/reversal', [\App\Http\Controllers\PaymentController::class, 'reversal'])->name('payments.reversal');
+    Route::post('/payments/{payment}/refunds', [\App\Http\Controllers\PaymentController::class, 'requestRefund'])->name('payments.refunds.store');
+    Route::post('/refunds/{refund}/transition', [\App\Http\Controllers\PaymentController::class, 'transitionRefund'])->name('refunds.transition');
 
 
 
@@ -38,6 +45,10 @@ Route::middleware([
         \App\Http\Controllers\BillingController::class,
         'index',
     ])->name('bills.index');
+    Route::post('/bills/issue', [\App\Http\Controllers\BillingController::class, 'issue'])->name('bills.issue');
+    Route::get('/bills/{bill}', [\App\Http\Controllers\BillingController::class, 'show'])->whereNumber('bill')->name('bills.show');
+    Route::post('/bills/{bill}/corrections', [\App\Http\Controllers\BillingController::class, 'requestCorrection'])->whereNumber('bill')->name('bills.corrections.store');
+
 
 
 
@@ -45,6 +56,16 @@ Route::middleware([
         \App\Http\Controllers\ReconciliationController::class,
         'index',
     ])->name('remittances.index');
+    Route::post('/remittances/drafts', [\App\Http\Controllers\ReconciliationController::class, 'saveDraft'])->name('remittances.drafts.store');
+    Route::patch('/remittances/{remittance}/draft', [\App\Http\Controllers\ReconciliationController::class, 'updateDraft'])->name('remittances.drafts.update');
+    Route::delete('/remittances/{remittance}/draft', [\App\Http\Controllers\ReconciliationController::class, 'deleteDraft'])->name('remittances.drafts.destroy');
+    Route::post('/remittances/preview', [\App\Http\Controllers\ReconciliationController::class, 'preview'])->name('remittances.preview');
+    Route::post('/remittances/submit', [\App\Http\Controllers\ReconciliationController::class, 'submit'])->name('remittances.submit');
+    Route::get('/remittances/{remittance}', [\App\Http\Controllers\ReconciliationController::class, 'show'])->name('remittances.show');
+    Route::post('/remittances/{remittance}/begin-review', [\App\Http\Controllers\ReconciliationController::class, 'begin'])->name('remittances.begin');
+    Route::post('/remittances/{remittance}/verify', [\App\Http\Controllers\ReconciliationController::class, 'verify'])->name('remittances.verify');
+    Route::post('/discrepancies/{discrepancy}/action', [\App\Http\Controllers\ReconciliationController::class, 'discrepancy'])->name('remittances.discrepancies.action');
+    Route::post('/remittances/{remittance}/void-request', [\App\Http\Controllers\ReconciliationController::class, 'requestVoid'])->name('remittances.void.request');
 
 
 
@@ -67,6 +88,11 @@ Route::middleware([
         \App\Http\Controllers\ReportController::class,
         'index',
     ])->name('reports.index');
+    Route::get('/operational-reports', [\App\Http\Controllers\OperationalReportController::class, 'index'])->name('operational-reports.index');
+    Route::get('/operational-reports/export', [\App\Http\Controllers\OperationalReportController::class, 'export'])->name('operational-reports.export');
+    Route::get('/operational-reports/print', [\App\Http\Controllers\OperationalReportController::class, 'printable'])->name('operational-reports.print');
+    Route::get('/reports/export', [\App\Http\Controllers\ReportController::class, 'export'])->name('reports.export');
+    Route::get('/reports/print', [\App\Http\Controllers\ReportController::class, 'printable'])->name('reports.print');
 
     Route::middleware('role:STAFF')
         ->prefix('correction-requests/mine')

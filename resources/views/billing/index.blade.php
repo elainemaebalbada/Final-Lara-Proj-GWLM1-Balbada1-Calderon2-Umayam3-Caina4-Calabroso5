@@ -1,537 +1,95 @@
 <x-app-layout>
-
-    @push('styles')
-        <style>
-            .aq-filters.aq-filters--billing {
-                grid-template-columns: minmax(0, 1fr);
-                gap: 10px;
-                padding: 12px 16px;
-            }
-
-            @container (min-width: 540px) {
-                .aq-filters.aq-filters--billing {
-                    grid-template-columns: repeat(2, minmax(0, 1fr));
-                }
-            }
-
-            @container (min-width: 760px) {
-                .aq-filters.aq-filters--billing {
-                    grid-template-columns: repeat(3, minmax(0, 1fr));
-                }
-            }
-
-            @container (min-width: 1000px) {
-                .aq-filters.aq-filters--billing {
-                    grid-template-columns:
-                        minmax(140px, 1.7fr)
-                        minmax(100px, 1fr)
-                        minmax(110px, 1fr)
-                        minmax(110px, 1fr)
-                        minmax(100px, 1fr)
-                        auto;
-                }
-            }
-        </style>
-    @endpush
-
     <div class="w-full max-w-none space-y-4">
-
-        {{-- Page heading --}}
         <div>
-            <h1 class="aq-page-title">
-                Billing
-            </h1>
-
-            <p class="aq-page-description">
-                @if ($isCollector)
-                    View relevant billing records and outstanding balances.
-                @else
-                    Manage water bills, billing periods, and outstanding balances.
-                @endif
-            </p>
+            <h1 class="aq-page-title">Billing</h1>
+            <p class="aq-page-description">Manage water bills, billing periods and outstanding balances.</p>
         </div>
-
-        {{-- Role-specific tabs --}}
-        <nav aria-label="Billing sections"
-             class="flex flex-wrap gap-5 border-b border-slate-200">
-
+        <nav aria-label="Billing sections" class="flex flex-wrap gap-5 border-b border-slate-200">
             @foreach ($tabs as $key => $label)
-
-                <a href="{{ route('bills.index', ['tab' => $key]) }}"
-                   @if ($activeTab === $key)
-                       aria-current="page"
-                   @endif
-                   @class([
-                       'border-b-2 px-1 py-3 text-sm font-medium transition-colors',
-                       'border-aquora-600 text-aquora-800' => $activeTab === $key,
-                       'border-transparent text-slate-500 hover:text-aquora-800' => $activeTab !== $key,
-                   ])>
-
-                    {{ $label }}
-
-                </a>
-
+                <a href="{{ route('bills.index', ['tab' => $key]) }}" @if ($activeTab === $key) aria-current="page" @endif
+                   @class(['border-b-2 px-1 py-3 text-sm font-medium', 'border-aquora-600 text-aquora-800' => $activeTab === $key, 'border-transparent text-slate-500' => $activeTab !== $key])>{{ $label }}</a>
             @endforeach
-
         </nav>
-
-        {{-- Integration status --}}
-        @unless ($dataAvailable)
-
-            <div class="rounded-lg border border-amber-200
-                        bg-amber-50 px-4 py-2.5
-                        text-xs text-amber-800"
-                 role="status">
-
-                Billing data integration pending.
-                Billing records and financial actions are not yet available.
-
-            </div>
-
-        @endunless
-
         @if ($activeTab === 'directory')
-
-            {{-- Billing summary --}}
             <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
-
-                @foreach ([
-                    'Total Bills',
-                    'Issued Bills',
-                    'Outstanding Balance',
-                    'Overdue Bills',
-                ] as $metric)
-
-                    <x-stat-card
-                        :label="$metric"
-                        value="—"
-                        description="Data unavailable"
-                    />
-
-                @endforeach
-
+                <x-stat-card label="Total Bills" :value="$bills->total()" description="Filtered records"/>
+                <x-stat-card label="Issued Bills" :value="$issued" description="Effective bills"/>
+                <x-stat-card label="Outstanding Balance" :value="'₱'.$outstanding" description="Filtered effective bills"/>
+                <x-stat-card label="Overdue Bills" :value="$overdue" description="Unsettled past due"/>
             </div>
-
-            {{-- Compact search and filters --}}
             <section class="aq-card overflow-hidden">
-
-                <div class="border-b border-slate-200
-                            px-4 py-3 sm:px-5">
-
-                    <h2 class="text-base font-semibold text-slate-900">
-                        Search and Filters
-                    </h2>
-
-                    <p class="mt-1 text-xs text-slate-500">
-                        Find bills by number, meter, billing period, or status.
-                    </p>
-
-                </div>
-
+                <h2 class="border-b px-4 py-3 font-semibold">Search and Filters</h2>
                 <x-compact-filters>
-
-                    <fieldset disabled
-                              class="aq-filters aq-filters--billing">
-
-                        <div>
-                            <label for="search" class="aq-label">
-                                Search
-                            </label>
-
-                            <input id="search"
-                                   type="search"
-                                   class="aq-input"
-                                   placeholder="Bill number, meter, name...">
-                        </div>
-
-                        <div>
-                            <label for="billing_period" class="aq-label">
-                                Billing Period
-                            </label>
-
-                            <input id="billing_period"
-                                   type="month"
-                                   class="aq-input">
-                        </div>
-
-                        <div>
-                            <label for="issue_status" class="aq-label">
-                                Issue Status
-                            </label>
-
-                            <select id="issue_status" class="aq-input">
-                                <option>All statuses</option>
-                                <option>Draft</option>
-                                <option>Issued</option>
-                                <option>Cancelled</option>
-                            </select>
-                        </div>
-
-                        <div>
-                            <label for="settlement" class="aq-label">
-                                Settlement
-                            </label>
-
-                            <select id="settlement" class="aq-input">
-                                <option>All statuses</option>
-                                <option>Unpaid</option>
-                                <option>Partially Paid</option>
-                                <option>Paid</option>
-                            </select>
-                        </div>
-
-                        <div>
-                            <label for="bill_type" class="aq-label">
-                                Bill Type
-                            </label>
-
-                            <select id="bill_type" class="aq-input">
-                                <option>All types</option>
-                                <option>Regular</option>
-                                <option>Catch-up</option>
-                                <option>Final</option>
-                                <option>Ownership Segment</option>
-                            </select>
-                        </div>
-
-                        <div class="aq-filter-actions">
-
-                            <button type="button"
-                                    class="aq-button-primary">
-                                Apply Filters
-                            </button>
-
-                            <button type="button"
-                                    class="aq-button-secondary">
-                                Reset
-                            </button>
-
-                        </div>
-
-                    </fieldset>
-
+                    <form method="GET" action="{{ route('bills.index') }}" class="aq-filters">
+                        <div><label for="search" class="aq-label">Search</label><input id="search" name="search" type="search" value="{{ $filters['search'] ?? '' }}" placeholder="Bill, meter, owner" class="aq-input"></div>
+                        <div><label for="billing_period" class="aq-label">Billing Period</label><input id="billing_period" name="billing_period" type="month" value="{{ $filters['billing_period'] ?? '' }}" class="aq-input"></div>
+                        @foreach (['issue_status' => ['Issue Status', ['DRAFT'=>'Draft','ISSUED'=>'Issued','CANCELLED'=>'Cancelled']], 'settlement' => ['Settlement', ['UNPAID'=>'Unpaid','PARTIALLY_PAID'=>'Partially Paid','PAID'=>'Paid']], 'bill_type' => ['Bill Type', ['REGULAR'=>'Regular','CATCH_UP'=>'Catch-up','FINAL'=>'Final','OWNERSHIP_SEGMENT'=>'Ownership Segment']]] as $name => [$label, $options])
+                            <div><label for="{{ $name }}" class="aq-label">{{ $label }}</label><select id="{{ $name }}" name="{{ $name }}" class="aq-input"><option value="">All</option>@foreach ($options as $value => $text)<option value="{{ $value }}" @selected(($filters[$name] ?? '') === $value)>{{ $text }}</option>@endforeach</select></div>
+                        @endforeach
+                        <div class="aq-filter-actions"><button class="aq-button-primary">Apply Filters</button><a href="{{ route('bills.index') }}" class="aq-button-secondary">Reset</a></div>
+                    </form>
                 </x-compact-filters>
-
             </section>
-
-            {{-- Billing directory --}}
             <section class="aq-card overflow-hidden">
-
-                <div class="flex flex-wrap items-center justify-between
-                            gap-2 border-b border-slate-200
-                            px-4 py-3 sm:px-5">
-
-                    <div>
-
-                        <h2 class="text-base font-semibold text-slate-900">
-                            Bill Directory
-                        </h2>
-
-                        <p class="mt-1 text-xs text-slate-500">
-                            Billing records unavailable
-                        </p>
-
-                    </div>
-
-                    <span class="text-[11px] text-slate-500">
-                        Newest bills first
-                    </span>
-
-                </div>
-
+                <h2 class="px-4 py-3 font-semibold">Bill Directory</h2>
                 <div class="overflow-x-auto">
-
-                    <table class="aq-workspace-table w-full min-w-[1000px]
-                                  divide-y divide-slate-200">
-
-                        <thead class="bg-slate-50">
-
-                            <tr class="text-left text-[11px] font-semibold
-                                       uppercase tracking-wide text-slate-600">
-
-                                @foreach ([
-                                    'Bill Number',
-                                    'Concessionaire',
-                                    'Meter Number',
-                                    'Billing Period',
-                                    'Due Date',
-                                    'Amount',
-                                    'Balance',
-                                    'Issue Status',
-                                    'Settlement',
-                                    'Details',
-                                ] as $column)
-
-                                    <th scope="col"
-                                        class="whitespace-nowrap px-4 py-3">
-                                        {{ $column }}
-                                    </th>
-
-                                @endforeach
-
-                            </tr>
-
-                        </thead>
-
-                        <tbody>
-
+                    <table class="aq-table"><thead><tr>@foreach (['Bill Number','Meter / Owner','Period','Original Amount','Outstanding','Due Date','Issue Status','Settlement','Actions'] as $label)<th>{{ $label }}</th>@endforeach</tr></thead>
+                        <tbody>@forelse ($bills as $row)
                             <tr>
-                                <td colspan="10"
-                                    class="px-5 py-8 text-center">
-
-                                    <p class="text-xs font-medium text-slate-700">
-                                        No billing data available.
-                                    </p>
-
-                                    <p class="mt-1 text-[11px] text-slate-500">
-                                        Bills will appear after billing
-                                        data integration.
-                                    </p>
-
-                                </td>
+                                <td class="font-semibold whitespace-nowrap">{{ $row['bill']->number }}</td>
+                                <td><div>{{ $row['bill']->meter_number }}</div><div class="text-xs text-slate-500">{{ $row['bill']->owner_snapshot['full_name'] ?? '—' }}</div></td>
+                                <td>{{ $row['bill']->billing_period->format('M Y') }}</td>
+                                <td>₱{{ $row['bill']->total_amount }}</td>
+                                <td>{{ $row['balance']['effective'] ? '₱'.$row['balance']['outstanding_balance'] : '—' }}</td>
+                                <td>{{ $row['bill']->due_date?->format('M d, Y') ?? '—' }}</td>
+                                <td>{{ ucfirst(strtolower($row['bill']->issue_status)) }}</td>
+                                <td>{{ $row['balance']['effective'] ? ucwords(strtolower(str_replace('_',' ',$row['balance']['settlement_status']))) : '—' }} @if ($row['balance']['is_overdue'])<span class="text-red-700 text-xs">Overdue</span>@endif</td>
+                                <td><a href="{{ route('bills.show', $row['bill']) }}" class="font-semibold text-aquora-700 underline">View bill</a></td>
                             </tr>
-
-                        </tbody>
-
+                        @empty <tr><td colspan="9" class="text-center py-8 text-slate-500">No bills match your filters.</td></tr> @endforelse</tbody>
                     </table>
-
                 </div>
-
+                <div class="p-4">{{ $bills->links() }}</div>
             </section>
-
         @else
-
-            {{-- Bill generation --}}
+            <section class="aq-card p-4 sm:p-5 space-y-4">
+                <h2 class="font-semibold">Bill Generation</h2>
+                @if ($isAdmin)<p class="rounded-lg bg-amber-50 text-amber-800 p-3 text-sm">Administrator bill generation requires an authorized override and a recorded reason.</p>@endif
+                <form method="GET" action="{{ route('bills.index') }}" class="grid gap-4 sm:grid-cols-3 sm:items-end">
+                    <input type="hidden" name="tab" value="generation">
+                    <div><label for="generation_period" class="aq-label">Billing Period</label><input required type="month" name="generation_period" id="generation_period" class="aq-input" value="{{ $period }}" max="{{ now('Asia/Manila')->format('Y-m') }}"></div>
+                    <div><label for="service_connection_id" class="aq-label">Service Connection</label><select name="service_connection_id" id="service_connection_id" class="aq-input"><option value="">All connections</option>@foreach ($connections as $connection)<option value="{{ $connection->id }}" @selected($connectionId === $connection->id)>{{ $connection->connection_number }}</option>@endforeach</select></div>
+                    <div><button class="aq-button-primary">Preview Bills</button></div>
+                </form>
+            </section>
             <section class="aq-card overflow-hidden">
-
-                <div class="border-b border-slate-200
-                            px-4 py-3 sm:px-5">
-
-                    <h2 class="text-base font-semibold text-slate-900">
-                        Bill Generation
-                    </h2>
-
-                    <p class="mt-1 text-xs text-slate-500">
-                        Select eligible meter readings for billing.
-                    </p>
-
-                </div>
-
-                @if ($isAdmin)
-
-                    <div class="border-b border-amber-200
-                                bg-amber-50 px-4 py-3
-                                text-xs text-amber-800 sm:px-5">
-
-                        Administrator bill generation requires an authorized
-                        override and a recorded reason.
-
-                    </div>
-
-                @endif
-
-                <fieldset disabled
-                          class="grid gap-4 p-4
-                                 sm:grid-cols-2 lg:grid-cols-3 sm:p-5">
-
-                    <div>
-
-                        <label for="generation_period"
-                               class="aq-label !text-xs">
-                            Billing Period
-                        </label>
-
-                        <input id="generation_period"
-                               type="month"
-                               class="aq-input mt-1 !text-xs
-                                      disabled:bg-slate-50">
-
-                    </div>
-
-                    <div>
-
-                        <label for="generation_scope"
-                               class="aq-label !text-xs">
-                            Generation Scope
-                        </label>
-
-                        <select id="generation_scope"
-                                class="aq-input mt-1 !text-xs
-                                       disabled:bg-slate-50">
-
-                            <option>Individual Meter</option>
-                            <option>All Eligible Meters</option>
-
-                        </select>
-
-                    </div>
-
-                    <div>
-
-                        <label for="meter_number"
-                               class="aq-label !text-xs">
-                            Meter Number
-                        </label>
-
-                        <input id="meter_number"
-                               type="text"
-                               placeholder="Select an eligible meter"
-                               class="aq-input mt-1 !text-xs
-                                      disabled:bg-slate-50">
-
-                    </div>
-
-                    @if ($isAdmin)
-
-                        <div class="sm:col-span-2 lg:col-span-3">
-
-                            <label for="override_reason"
-                                   class="aq-label !text-xs">
-
-                                Override Reason
-
-                            </label>
-
-                            <textarea id="override_reason"
-                                      rows="2"
-                                      class="aq-input mt-1 !text-xs
-                                             disabled:bg-slate-50"
-                                      placeholder="Reason for administrator override"></textarea>
-
+                <h2 class="px-4 py-3 font-semibold">Bill Preview</h2>
+                @if ($preview === null)
+                    <p class="p-4 text-sm text-slate-500">Choose a billing period to preview eligible readings.</p>
+                @else
+                    <form method="POST" action="{{ route('bills.issue') }}">
+                        @csrf
+                        <input type="hidden" name="generation_period" value="{{ $period }}">
+                        <input type="hidden" name="service_connection_id" value="{{ $connectionId }}">
+                        <p class="px-4 pb-3 text-sm">{{ count($preview['eligible']) }} eligible · {{ count($preview['excluded']) }} excluded. Select up to 100 bills per submission.</p>
+                        <div class="overflow-x-auto">
+                            <table class="aq-table"><thead><tr>@foreach (['Select','Meter','Owner','Classification','Coverage','Consumption (m³)','Amount','Due Date'] as $label)<th>{{ $label }}</th>@endforeach</tr></thead>
+                                <tbody>@forelse ($preview['eligible'] as $row)
+                                    <tr><td><input type="checkbox" name="selections[{{ $row['reading_id'] }}]" value="{{ $row['fingerprint'] }}" aria-label="Select reading {{ $row['reading_id'] }}"></td><td>{{ $row['meter_number'] }}</td><td>{{ $row['owner_name'] }}</td><td>{{ $row['classification'] }}</td><td>{{ implode(', ', $row['covered_periods']) }}</td><td>{{ $row['consumption'] }}</td><td>₱{{ $row['total_amount'] }}</td><td>{{ $row['due_date'] }}</td></tr>
+                                @empty <tr><td colspan="8" class="text-center py-6 text-slate-500">No eligible readings for this selection.</td></tr> @endforelse</tbody>
+                            </table>
                         </div>
-
+                        <div class="p-4 space-y-3">
+                            @if ($isAdmin)<div><label for="override_reason" class="aq-label">Override Reason</label><textarea id="override_reason" name="override_reason" class="aq-input" minlength="5" maxlength="1000" required>{{ old('override_reason') }}</textarea></div>@endif
+                            <button class="aq-button-primary" @disabled(empty($preview['eligible']))>Issue Selected Bills</button>
+                        </div>
+                    </form>
+                    @if (count($preview['excluded']))
+                        <div class="border-t p-4"><h3 class="font-semibold text-sm">Excluded Readings</h3><ul class="mt-2 space-y-1 text-sm text-slate-600">@foreach ($preview['excluded'] as $row)<li>Meter {{ $row['meter_number'] }} · Reading #{{ $row['reading_id'] }} — {{ $row['reason'] }}</li>@endforeach</ul></div>
                     @endif
-
-                </fieldset>
-
-                <div class="flex flex-wrap items-center justify-between
-                            gap-3 border-t border-slate-200
-                            px-4 py-3 sm:px-5">
-
-                    <p class="text-xs text-slate-500">
-                        Only eligible, unbilled meter readings can be used.
-                    </p>
-
-                    <button type="button"
-                            disabled
-                            class="aq-button-primary !px-3 !py-2 !text-xs">
-
-                        Preview Bills
-
-                    </button>
-
-                </div>
-
+                @endif
+                @if ($preview === null && $isAdmin)<div class="px-4 pb-4 text-sm text-slate-500">Override Reason is required when issuing bills.</div>@endif
             </section>
-
-            {{-- Generation summary --}}
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-
-                @foreach ([
-                    'Eligible Readings',
-                    'Excluded Readings',
-                    'Estimated Billing Total',
-                ] as $metric)
-
-                    <x-stat-card
-                        :label="$metric"
-                        value="—"
-                        description="Data unavailable"
-                    />
-
-                @endforeach
-
-            </div>
-
-            {{-- Bill preview --}}
-            <section class="aq-card overflow-hidden">
-
-                <div class="border-b border-slate-200
-                            px-4 py-3 sm:px-5">
-
-                    <h2 class="text-base font-semibold text-slate-900">
-                        Bill Preview
-                    </h2>
-
-                    <p class="mt-1 text-xs text-slate-500">
-                        Review computed charges before generating bills.
-                    </p>
-
-                </div>
-
-                <div class="overflow-x-auto">
-
-                    <table class="aq-workspace-table w-full min-w-[750px]
-                                  divide-y divide-slate-200">
-
-                        <thead class="bg-slate-50">
-
-                            <tr class="text-left text-[11px] font-semibold
-                                       uppercase tracking-wide text-slate-600">
-
-                                @foreach ([
-                                    'Meter Number',
-                                    'Concessionaire',
-                                    'Classification',
-                                    'Consumption',
-                                    'Applicable Tariff',
-                                    'Total Amount',
-                                    'Eligibility',
-                                ] as $column)
-
-                                    <th scope="col"
-                                        class="whitespace-nowrap px-4 py-3">
-                                        {{ $column }}
-                                    </th>
-
-                                @endforeach
-
-                            </tr>
-
-                        </thead>
-
-                        <tbody>
-
-                            <tr>
-                                <td colspan="7"
-                                    class="px-5 py-8 text-center">
-
-                                    <p class="text-xs font-medium text-slate-700">
-                                        No bill preview available.
-                                    </p>
-
-                                    <p class="mt-1 text-[11px] text-slate-500">
-                                        Meter readings and tariff data
-                                        must be integrated first.
-                                    </p>
-
-                                </td>
-                            </tr>
-
-                        </tbody>
-
-                    </table>
-
-                </div>
-
-                <div class="flex justify-end gap-2
-                            border-t border-slate-200
-                            px-4 py-3 sm:px-5">
-
-                    <button type="button"
-                            disabled
-                            class="aq-button-primary !px-3 !py-2 !text-xs">
-
-                        Generate Bills
-
-                    </button>
-
-                </div>
-
-            </section>
-
         @endif
-
     </div>
-
 </x-app-layout>

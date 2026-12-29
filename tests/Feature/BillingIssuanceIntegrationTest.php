@@ -868,4 +868,66 @@ class BillingIssuanceIntegrationTest extends TestCase
         $this->assertSame('0.00', $summary['totals']['pending_reconciliation']);
         $this->assertSame('0.00', app(\App\Services\Billing\BillBalanceService::class)->calculate($bill->fresh())['outstanding_balance']);
     }
+
+    public function test_billing_workspace_previews_issues_and_displays_real_bill_snapshot(): void
+    {
+        $reading = $this->makeReading();
+        $response = $this->actingAs($this->treasurer)->get(route('bills.index', [
+            'tab' => 'generation', 'generation_period' => '2026-06',
+        ]))->assertOk()->assertSee('Sample Customer')->assertSee('Issue Selected Bills');
+        $this->assertDatabaseCount('bills', 0);
+        $preview = $response->viewData('preview')['eligible'][0];
+        $this->post(route('bills.issue'), [
+            'generation_period' => '2026-06',
+            'selections' => [$reading->id => $preview['fingerprint']],
+        ])->assertRedirect()->assertSessionHasNoErrors()->assertSessionHas('success');
+        $bill = Bill::query()->sole();
+        $this->get(route('bills.index', ['search' => 'Sample Customer', 'settlement' => 'UNPAID']))
+            ->assertOk()->assertSee($bill->number)->assertSee('Sample Customer');
+        $this->get(route('bills.show', $bill))->assertOk()->assertSee('Print Original Bill')
+            ->assertSee($bill->number)->assertSee('Sample Customer')->assertSee('Progressive Charges');
+        $this->post(route('bills.issue'), [
+            'generation_period' => '2026-06',
+            'selections' => [$reading->id => $preview['fingerprint']],
+        ])->assertSessionHasErrors('generation');
+        $this->assertDatabaseCount('bills', 1);
+    }
+
+    public function test_billing_workspace_rejects_unauthorized_and_unreviewed_issuance(): void
+    {
+        $reading = $this->makeReading();
+        $preview = $this->preview($reading);
+        $input = ['generation_period' => '2026-06', 'selections' => [$reading->id => $preview['fingerprint']]];
+        $collector = User::factory()->collector()->create();
+        $this->actingAs($collector)->post(route('bills.issue'), $input)->assertForbidden();
+        $this->actingAs($this->admin)->post(route('bills.issue'), $input)->assertSessionHasErrors('override_reason');
+        $this->assertDatabaseCount('bills', 0);
+    }
+
+    public function test_billing_workspace_correction_creates_request_without_changing_original_bill(): void
+    {
+        $reading = $this->makeReading();
+        $bill = $this->issue($reading);
+        $original = $bill->total_amount;
+        $this->actingAs($this->treasurer)->post(route('bills.corrections.store', $bill), [
+            'action' => 'adjust', 'reason' => 'Correct verified charge.', 'corrected_payable' => '100.00',
+        ])->assertRedirect(route('bills.show', $bill))->assertSessionHasNoErrors();
+        $this->assertSame($original, $bill->fresh()->total_amount);
+        $this->assertDatabaseHas('correction_requests', ['entity_type' => 'bills', 'entity_key' => (string) $bill->id, 'correction_type' => 'BILLING_ADJUSTMENT', 'status' => 'PENDING']);
+    }
+
+    public function test_billing_workspace_batch_issues_independent_selected_readings(): void
+    {
+        $first = $this->makeReading();
+        $second = $this->makeReading(meterNumber: '00012349');
+        $preview = app(BillingService::class)->preview($this->treasurer, '2026-06-01');
+        $this->assertCount(2, $preview['eligible']);
+        $selected = collect($preview['eligible'])->pluck('fingerprint', 'reading_id')->all();
+        $this->actingAs($this->treasurer)->post(route('bills.issue'), [
+            'generation_period' => '2026-06', 'selections' => $selected,
+        ])->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('bills', 2);
+        $this->assertSame(ReadingStatus::BILLED, $first->fresh()->status);
+        $this->assertSame(ReadingStatus::BILLED, $second->fresh()->status);
+    }
 }

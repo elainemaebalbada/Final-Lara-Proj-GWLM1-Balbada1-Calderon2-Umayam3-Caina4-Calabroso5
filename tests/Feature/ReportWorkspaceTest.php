@@ -19,8 +19,7 @@ class ReportWorkspaceTest extends TestCase
                 ->get(route('reports.index'))
                 ->assertOk()
                 ->assertSee('Reports and Analytics')
-                ->assertSee('Financial data integration pending')
-                ->assertSee('Report data unavailable')
+                ->assertSee('No records match your filters.')
                 ->assertSee('id="aquora-sidebar"', false)
                 ->assertDontSee('Sample data only');
         }
@@ -31,13 +30,13 @@ class ReportWorkspaceTest extends TestCase
         $employee = User::factory()->admin()->create();
 
         foreach (
-            ['collections', 'billing', 'aging', 'reconciliation']
+            ['collections', 'billing', 'aging', 'reconciliation', 'financial_activity']
             as $category
         ) {
             $this->actingAs($employee)
                 ->get(route('reports.index', ['tab' => $category]))
                 ->assertOk()
-                ->assertSee('Report data unavailable');
+                ->assertSee('No records match your filters.');
         }
     }
 
@@ -52,7 +51,7 @@ class ReportWorkspaceTest extends TestCase
             ->assertDontSee('Billing and Efficiency')
             ->assertDontSee('Outstanding Aging');
 
-        foreach (['billing', 'aging'] as $category) {
+        foreach (['billing', 'aging', 'financial_activity'] as $category) {
             $this->actingAs($employee)
                 ->get(route('reports.index', ['tab' => $category]))
                 ->assertForbidden();

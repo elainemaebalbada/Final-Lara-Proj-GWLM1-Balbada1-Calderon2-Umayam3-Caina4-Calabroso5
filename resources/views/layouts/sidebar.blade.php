@@ -23,6 +23,7 @@
                 ['Meter Replacements', 'meter-replacements.index', 'meter-replacements.*', $canReadWaterOperations, 'meter-replacement'],
                 ['Classifications', 'classifications.index', 'classifications.*', true, 'layers'],
                 ['Water Tariffs', 'water-rates.index', 'water-rates.*', $isAdmin || $isTreasurer, 'tariff'],
+                ['Operational Reports', 'operational-reports.index', 'operational-reports.*', $canReadWaterOperations, 'chart'],
             ],
         ],
         [

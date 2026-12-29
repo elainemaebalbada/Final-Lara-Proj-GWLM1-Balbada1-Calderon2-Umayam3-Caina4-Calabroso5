@@ -16,14 +16,14 @@ class ReconciliationWorkspaceTest extends TestCase
             ->assertRedirect(route('login'));
     }
 
-    public function test_administrator_has_read_only_oversight(): void
+    public function test_administrator_has_oversight_without_normal_preparation(): void
     {
         $this->actingAs(User::factory()->admin()->create())
             ->get(route('remittances.index'))
             ->assertOk()
             ->assertViewIs('reconciliation.index')
             ->assertViewHas('activeTab', 'verification')
-            ->assertViewHas('dataAvailable', false)
+            ->assertViewHas('dataAvailable', true)
             ->assertSee('Administrator oversight')
             ->assertSee('Verification Queue')
             ->assertSee('Reconciliation Discrepancies')
@@ -99,18 +99,18 @@ class ReconciliationWorkspaceTest extends TestCase
             ->assertNotFound();
     }
 
-    public function test_financial_data_unavailability_is_explicit(): void
+    public function test_empty_remittance_data_is_explicit(): void
     {
         $this->actingAs(User::factory()->admin()->create())
             ->get(route('remittances.index'))
             ->assertOk()
-            ->assertViewHas('dataAvailable', false)
-            ->assertSee('Financial data integration pending')
+            ->assertViewHas('dataAvailable', true)
+            ->assertDontSee('Financial data integration pending')
             ->assertSee('No remittance data available.')
             ->assertDontSee('Sample data only');
     }
 
-    public function test_remittance_submission_is_not_yet_available(): void
+    public function test_index_does_not_accept_post(): void
     {
         $this->actingAs(User::factory()->collector()->create())
             ->post(route('remittances.index'))

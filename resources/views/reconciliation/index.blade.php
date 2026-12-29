@@ -1,461 +1,95 @@
 <x-app-layout>
-
-    @push('styles')
-        <style>
-            .aq-filters.aq-filters--remittances {
-                grid-template-columns: minmax(0, 1fr);
-                gap: 10px;
-                padding: 12px 16px;
-            }
-
-            @container (min-width: 540px) {
-                .aq-filters.aq-filters--remittances {
-                    grid-template-columns: repeat(2, minmax(0, 1fr));
-                }
-            }
-
-            @container (min-width: 800px) {
-                .aq-filters.aq-filters--remittances {
-                    grid-template-columns:
-                        minmax(0, 1.5fr)
-                        minmax(0, 1fr)
-                        minmax(0, 1fr)
-                        minmax(0, 1fr)
-                        auto;
-                }
-            }
-        </style>
-    @endpush
-
-    <div class="w-full max-w-none space-y-4">
-
-        {{-- Page heading --}}
-        <div>
-            <h1 class="aq-page-title">
-                Reconciliation
-            </h1>
-
-            <p class="aq-page-description">
-                @if ($isCollector)
-                    Prepare and monitor your collection remittances.
-                @elseif ($isAdmin)
-                    Monitor collection remittances and reconciliation records.
-                @else
-                    Review and reconcile submitted collection remittances.
-                @endif
-            </p>
-        </div>
-
-        {{-- Role-specific navigation --}}
-        <nav aria-label="Reconciliation sections"
-             class="flex flex-wrap gap-5 border-b border-slate-200">
-
-            @foreach ($tabs as $key => $label)
-                <a href="{{ route('remittances.index', ['tab' => $key]) }}"
-                   @if ($activeTab === $key)
-                       aria-current="page"
-                   @endif
-                   @class([
-                       'border-b-2 px-1 py-3 text-sm font-medium transition-colors',
-                       'border-aquora-600 text-aquora-800' => $activeTab === $key,
-                       'border-transparent text-slate-500 hover:text-aquora-800' => $activeTab !== $key,
-                   ])>
-                    {{ $label }}
-                </a>
-            @endforeach
-
-        </nav>
-
-        {{-- Integration status --}}
-        @unless ($dataAvailable)
-            <div class="rounded-lg border border-amber-200 bg-amber-50
-                        px-4 py-2.5 text-xs text-amber-800"
-                 role="status">
-
-                Financial data integration pending.
-                Remittance records and financial actions are not yet available.
-
-            </div>
-        @endunless
-
-        {{-- Administrator oversight --}}
-        @if ($isAdmin && $activeTab === 'verification')
-            <p class="text-xs font-medium text-slate-500">
-                Administrator oversight — read-only access.
-            </p>
-        @endif
-
-        {{-- Summary cards --}}
-        @php
-            $metrics = match ($activeTab) {
-                'preparation' => [
-                    'Expected Total',
-                    'Declared Total',
-                    'Variance',
-                ],
-                'verification' => [
-                    'Pending Verification',
-                    'Under Review',
-                    'Open Discrepancies',
-                ],
-                default => [
-                    'Total Remittances',
-                    'Reconciled',
-                    'With Discrepancies',
-                ],
-            };
-        @endphp
-
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-
-            @foreach ($metrics as $metric)
-                <x-stat-card
-                    :label="$metric"
-                    value="—"
-                    description="Data unavailable"
-                />
-            @endforeach
-
-        </div>
-
-        @if ($activeTab === 'preparation')
-
-            {{-- Remittance preparation --}}
-            <section class="aq-card overflow-hidden">
-
-                <div class="border-b border-slate-200 px-4 py-3 sm:px-5">
-                    <h2 class="text-base font-semibold text-slate-900">
-                        Remittance Preparation
-                    </h2>
-
-                    <p class="mt-1 text-xs text-slate-500">
-                        Collection amounts by payment channel.
-                    </p>
-                </div>
-
-                <div class="grid gap-3 border-b border-slate-200
-                            px-4 py-3 text-xs sm:grid-cols-2 sm:px-5">
-
-                    <div>
-                        <p class="font-medium text-slate-500">
-                            Collector
-                        </p>
-
-                        <p class="mt-1 font-semibold text-slate-800">
-                            {{ auth()->user()->full_name }}
-                        </p>
-                    </div>
-
-                    <div>
-                        <label for="collection_date" class="aq-label text-xs">
-                            Collection Date
-                        </label>
-
-                        <input id="collection_date"
-                               type="date"
-                               disabled
-                               class="aq-input mt-1 max-w-[220px]
-                                      !text-xs disabled:bg-slate-50">
-                    </div>
-
-                </div>
-
-                <div class="overflow-x-auto">
-                    <table class="aq-workspace-table w-full min-w-[440px] divide-y divide-slate-200">
-
-                        <thead class="bg-slate-50">
-                            <tr class="text-[11px] font-semibold uppercase
-                                       tracking-wide text-slate-600">
-
-                                <th scope="col"
-                                    class="px-4 py-3 text-left">
-                                    Payment Channel
-                                </th>
-
-                                <th scope="col"
-                                    class="px-4 py-3 text-right">
-                                    Expected Amount
-                                </th>
-
-                                <th scope="col"
-                                    class="px-4 py-3 text-right">
-                                    Declared Amount
-                                </th>
-
-                            </tr>
-                        </thead>
-
-                        <tbody class="divide-y divide-slate-200">
-
-                            @foreach ($channels as $channel)
-                                <tr>
-
-                                    <td class="px-4 py-3 text-xs
-                                               font-medium text-slate-700">
-                                        {{ $channel }}
-                                    </td>
-
-                                    <td class="px-4 py-3 text-right
-                                               text-xs text-slate-500">
-                                        —
-                                    </td>
-
-                                    <td class="px-4 py-3 text-right
-                                               text-xs text-slate-500">
-                                        —
-                                    </td>
-
-                                </tr>
-                            @endforeach
-
-                        </tbody>
-                    </table>
-                </div>
-
-                <div class="flex flex-wrap items-center justify-between
-                            gap-3 border-t border-slate-200 px-4 py-3 sm:px-5">
-
-                    <p class="text-xs text-slate-500">
-                        Amounts will be retrieved from eligible payment records.
-                    </p>
-
-                    <button type="button"
-                            disabled
-                            class="aq-button-primary !px-3 !py-2 !text-xs">
-
-                        Submit Remittance
-
-                    </button>
-
-                </div>
-
+<div class="w-full max-w-none space-y-4">
+    <div><h1 class="aq-page-title">Remittance &amp; Reconciliation</h1><p class="aq-page-description">Manage daily collections and independently verified remittances.</p></div>
+    <nav aria-label="Remittance sections" class="flex flex-wrap gap-5 border-b border-slate-200">
+        @foreach ($tabs as $key => $label)
+            <a href="{{ route('remittances.index',['tab'=>$key]) }}" @if ($activeTab === $key) aria-current="page" @endif @class(['border-b-2 px-1 py-3 text-sm font-medium','border-aquora-600 text-aquora-800'=>$activeTab===$key,'border-transparent text-slate-500'=>$activeTab!==$key])>{{ $label }}</a>
+        @endforeach
+    </nav>
+    @if ($isAdmin)<p class="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Administrator oversight. Exceptional collection or verification actions require a documented override reason. Self-reconciliation is prohibited.</p>@endif
+    @if ($errors->any())<div role="alert" class="rounded-lg bg-red-50 p-3 text-red-800"><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
+    @if (in_array($activeTab,['preparation','override'],true))
+        <section class="aq-card p-4 space-y-3">
+            <h2 class="font-semibold">Remittance Preparation</h2>
+            <p class="text-sm text-slate-600">Collected by {{ $employee->full_name }}. Only eligible recorded payments with valid receipts appear here.</p>
+            <form method="GET" action="{{ route('remittances.index') }}" class="flex flex-wrap gap-3 items-end">
+                <input type="hidden" name="tab" value="{{ $activeTab }}">
+                <div><label class="aq-label" for="collection_date">Collection Date</label><input type="date" id="collection_date" name="collection_date" value="{{ $date }}" max="{{ now('Asia/Manila')->toDateString() }}" required class="aq-input"></div>
+                <button class="aq-button-primary">Load Collections</button>
+            </form>
+        </section>
+        @if ($draft)
+            <section class="aq-card p-4 space-y-3">
+                <h2 class="font-semibold">Edit Draft {{ $draft->number }}</h2>
+                <form method="POST" action="{{ route('remittances.drafts.update',$draft) }}" class="space-y-3">
+                    @csrf @method('PATCH')
+                    <div class="grid gap-3 sm:grid-cols-4"><div><label class="aq-label">Collection Date<input type="date" name="collection_date" value="{{ $date }}" max="{{ now('Asia/Manila')->toDateString() }}" required class="aq-input"></label></div>
+                    @foreach ($channels as $key=>$label)<label class="aq-label">{{ $label }} Declared<input class="aq-input" required name="declared[declared_{{ $key }}]" inputmode="decimal" value="{{ $draft->{'declared_'.$key} }}"></label>@endforeach</div>
+                    <label class="aq-label">Remarks<textarea class="aq-input" name="remarks">{{ $draft->remarks }}</textarea></label>
+                    @if ($isAdmin)<label class="aq-label">Override Reason<textarea required class="aq-input" name="override_reason"></textarea></label>@endif
+                    <button class="aq-button-primary">Save Draft Changes</button>
+                    <a class="aq-button-secondary" href="{{ route('remittances.index',['tab'=>$activeTab,'collection_date'=>$date]) }}">New Remittance</a>
+                </form>
             </section>
-
-        @else
-
-            {{-- Compact search and filters --}}
-            {{-- Verification queue or remittance history --}}
-            <section class="aq-card overflow-hidden">
-
-                <div class="flex flex-wrap items-center justify-between
-                            gap-2 border-b border-slate-200
-                            px-4 py-3 sm:px-5">
-
-                    <div>
-                        <h2 class="text-base font-semibold text-slate-900">
-                            {{ $activeTab === 'verification'
-                                ? 'Verification Queue'
-                                : 'Remittance History' }}
-                        </h2>
-
-                        <p class="mt-1 text-xs text-slate-500">
-                            Report data unavailable
-                        </p>
-                    </div>
-
-                    <span class="text-[11px] text-slate-500">
-                        {{ $isCollector
-                            ? 'Your remittance records'
-                            : 'All remittance records' }}
-                    </span>
-
-                </div>
-
-                <x-compact-filters>
-
-                    <fieldset disabled
-                              class="aq-filters aq-filters--remittances">
-
-                        <div>
-                            <label for="search" class="aq-label">
-                                Search
-                            </label>
-
-                            <input id="search"
-                                   type="search"
-                                   class="aq-input"
-                                   placeholder="Remittance number...">
-                        </div>
-
-                        <div>
-                            <label for="status" class="aq-label">
-                                Status
-                            </label>
-
-                            <select id="status" class="aq-input">
-                                <option>All statuses</option>
-                                <option>Draft</option>
-                                <option>Submitted</option>
-                                <option>Under Review</option>
-                                <option>Discrepancy</option>
-                                <option>Reconciled</option>
-                                <option>Voided</option>
-                            </select>
-                        </div>
-
-                        <div>
-                            <label for="date_from" class="aq-label">
-                                From
-                            </label>
-
-                            <input id="date_from"
-                                   type="date"
-                                   class="aq-input">
-                        </div>
-
-                        <div>
-                            <label for="date_to" class="aq-label">
-                                To
-                            </label>
-
-                            <input id="date_to"
-                                   type="date"
-                                   class="aq-input">
-                        </div>
-
-                        <div class="aq-filter-actions">
-
-                            <button type="button"
-                                    class="aq-button-primary">
-                                Apply Filters
-                            </button>
-
-                            <button type="button"
-                                    class="aq-button-secondary">
-                                Reset
-                            </button>
-
-                        </div>
-
-                    </fieldset>
-
-                </x-compact-filters>
-
-                <div class="overflow-x-auto">
-
-                    <table class="aq-workspace-table w-full min-w-[780px]
-                                  divide-y divide-slate-200">
-
-                        <thead class="bg-slate-50">
-
-                            <tr class="text-left text-[11px] font-semibold
-                                       uppercase tracking-wide text-slate-600">
-
-                                @foreach ([
-                                    'Collection Date',
-                                    'Remittance Number',
-                                    'Collector',
-                                    'Expected',
-                                    'Declared',
-                                    'Verified',
-                                    'Status',
-                                    'Details',
-                                ] as $column)
-
-                                    <th scope="col"
-                                        class="whitespace-nowrap px-4 py-3">
-                                        {{ $column }}
-                                    </th>
-
-                                @endforeach
-
-                            </tr>
-
-                        </thead>
-
-                        <tbody>
-
-                            <tr>
-                                <td colspan="8" class="px-5 py-8 text-center">
-
-                                    <p class="text-xs font-medium text-slate-700">
-                                        No remittance data available.
-                                    </p>
-
-                                    <p class="mt-1 text-[11px] text-slate-500">
-                                        Records will appear after financial
-                                        data integration.
-                                    </p>
-
-                                </td>
-                            </tr>
-
-                        </tbody>
-
-                    </table>
-
-                </div>
-
-            </section>
-
-            {{-- Discrepancies --}}
-            @if ($activeTab === 'verification')
-
-                <section class="aq-card overflow-hidden">
-
-                    <div class="border-b border-slate-200 px-4 py-3 sm:px-5">
-
-                        <h2 class="text-base font-semibold text-slate-900">
-                            Reconciliation Discrepancies
-                        </h2>
-
-                        <p class="mt-1 text-xs text-slate-500">
-                            Review differences between expected and verified amounts.
-                        </p>
-
-                    </div>
-
-                    <div class="overflow-x-auto">
-
-                        <table class="aq-workspace-table w-full min-w-[620px]
-                                      divide-y divide-slate-200">
-
-                            <thead class="bg-slate-50">
-
-                                <tr class="text-left text-[11px] font-semibold
-                                           uppercase tracking-wide text-slate-600">
-
-                                    @foreach ([
-                                        'Remittance',
-                                        'Payment Channel',
-                                        'Discrepancy Type',
-                                        'Variance',
-                                        'Status',
-                                    ] as $column)
-
-                                        <th scope="col"
-                                            class="whitespace-nowrap px-4 py-3">
-                                            {{ $column }}
-                                        </th>
-
-                                    @endforeach
-
-                                </tr>
-
-                            </thead>
-
-                            <tbody>
-                                <tr>
-                                    <td colspan="5" class="px-5 py-8 text-center">
-
-                                        <p class="text-xs font-medium text-slate-700">
-                                            No discrepancy data available.
-                                        </p>
-
-                                    </td>
-                                </tr>
-                            </tbody>
-
-                        </table>
-
-                    </div>
-
-                </section>
-
-            @endif
-
         @endif
-
-    </div>
-
+        <form method="POST" action="{{ route('remittances.preview') }}" class="space-y-4">
+            @csrf
+            <input type="hidden" name="collection_date" value="{{ $date }}">
+            @if ($draft)<input type="hidden" name="draft_id" value="{{ $draft->id }}">@endif
+            <section class="aq-card overflow-hidden">
+                <h2 class="px-4 py-3 font-semibold">Eligible Payments</h2>
+                <div class="overflow-x-auto"><table class="aq-table"><thead><tr><th>Include</th><th>Payment Number</th><th>Receipt Number</th><th>Channel</th><th>Collected Amount</th></tr></thead><tbody>
+                    @forelse ($eligible as $payment)<tr><td><input type="checkbox" name="payment_ids[]" value="{{ $payment->id }}" aria-label="Include {{ $payment->number }}"></td><td>{{ $payment->number }}</td><td>{{ $payment->validReceipt->number }}</td><td>{{ $payment->method }}</td><td>₱{{ $payment->amount }}</td></tr>
+                    @empty<tr><td colspan="5" class="text-center text-slate-500 py-6">No eligible payments for this collection date.</td></tr>@endforelse
+                </tbody></table></div>
+            </section>
+            <section class="aq-card p-4 space-y-3">
+                <h2 class="font-semibold">Declared Collection by Channel</h2>
+                @if ($draft)<p class="text-sm text-slate-500">Preview uses the saved draft values. Save any changes in the draft form first.</p>@endif
+                <div class="grid gap-3 sm:grid-cols-3">
+                    @foreach ($channels as $key=>$label)
+                        <div><label class="aq-label">{{ $label }} (₱)
+                        @if ($draft)<input type="hidden" name="declared[declared_{{ $key }}]" value="{{ $draft->{'declared_'.$key} }}"><span class="block font-semibold">{{ $draft->{'declared_'.$key} }}</span>
+                        @else<input required class="aq-input" name="declared[declared_{{ $key }}]" inputmode="decimal" value="{{ old('declared.declared_'.$key,'0.00') }}">@endif
+                        </label></div>
+                    @endforeach
+                </div>
+                @if ($draft)<input type="hidden" name="remarks" value="{{ $draft->remarks }}">@else<label class="aq-label">Remarks<textarea name="remarks" class="aq-input">{{ old('remarks') }}</textarea></label>@endif
+                @if ($isAdmin)<label class="aq-label">Override Reason<textarea name="override_reason" required class="aq-input"></textarea></label>@endif
+                <div class="flex flex-wrap gap-3">
+                    @if (!$draft)<button formaction="{{ route('remittances.drafts.store') }}" class="aq-button-secondary">Save Draft</button>@endif
+                    <button class="aq-button-primary" @disabled($eligible->isEmpty())>Preview / Submit Remittance</button>
+                </div>
+            </section>
+        </form>
+        <section class="aq-card overflow-hidden"><h2 class="px-4 py-3 font-semibold">Saved Drafts</h2>
+            <div class="overflow-x-auto"><table class="aq-table"><thead><tr><th>Number</th><th>Date</th><th>Action</th></tr></thead><tbody>
+                @forelse ($drafts as $item)<tr><td>{{ $item->number }}</td><td>{{ $item->collection_date->toDateString() }}</td><td><a class="underline text-aquora-700" href="{{ route('remittances.index',['tab'=>$activeTab,'draft_id'=>$item->id]) }}">Open Draft</a></td></tr>
+                @empty<tr><td colspan="3" class="text-center text-slate-500 py-6">No saved drafts.</td></tr>@endforelse
+            </tbody></table></div><div class="p-4">{{ $drafts->links() }}</div>
+        </section>
+    @else
+        <section class="aq-card p-4 space-y-3">
+            <h2 class="font-semibold">{{ $activeTab === 'verification' ? 'Verification Queue' : 'Remittance History' }}</h2>
+            @if ($isCollector)<p class="text-sm text-slate-600">Your remittance records</p>@endif
+            <form method="GET" action="{{ route('remittances.index') }}" class="grid gap-3 sm:grid-cols-4 items-end">
+                <input type="hidden" name="tab" value="{{ $activeTab }}">
+                <label class="aq-label">Remittance Number<input class="aq-input" name="search" type="search" value="{{ $filters['search'] ?? '' }}"></label>
+                <label class="aq-label">Collection Date<input class="aq-input" name="date" type="date" value="{{ $filters['date'] ?? '' }}"></label>
+                <label class="aq-label">Status<select class="aq-input" name="status"><option value="">All</option>@foreach (\App\Enums\RemittanceStatus::cases() as $status)<option value="{{ $status->value }}" @selected(($filters['status'] ?? '') === $status->value)>{{ $status->value }}</option>@endforeach</select></label>
+                <div class="flex gap-2"><button class="aq-button-primary">Apply</button><a class="aq-button-secondary" href="{{ route('remittances.index',['tab'=>$activeTab]) }}">Reset</a></div>
+            </form>
+        </section>
+        <section class="aq-card overflow-hidden"><div class="overflow-x-auto"><table class="aq-table"><thead><tr><th>Remittance Number</th><th>Collector</th><th>Collection Date</th><th>Expected Cash</th><th>Expected E-wallet</th><th>Expected Bank</th><th>Status</th><th>Action</th></tr></thead><tbody>
+            @forelse ($rows as $row)<tr><td class="font-semibold">{{ $row->number }}</td><td>{{ $row->collector?->full_name }}</td><td>{{ $row->collection_date->toDateString() }}</td><td>₱{{ $row->expected_cash }}</td><td>₱{{ $row->expected_ewallet }}</td><td>₱{{ $row->expected_bank_transfer }}</td><td>{{ $row->status->value }}</td><td><a class="underline text-aquora-700" href="{{ route('remittances.show',$row) }}">View</a></td></tr>
+            @empty<tr><td colspan="8" class="text-center text-slate-500 py-7">No remittance data available.</td></tr>@endforelse
+        </tbody></table></div><div class="p-4">{{ $rows->links() }}</div></section>
+        @if ($issues !== null)
+            <section class="aq-card overflow-hidden"><h2 class="px-4 py-3 font-semibold">Reconciliation Discrepancies</h2><div class="overflow-x-auto"><table class="aq-table"><thead><tr><th>Remittance</th><th>Type</th><th>Channel</th><th>Variance</th><th>Status</th><th>Action</th></tr></thead><tbody>
+                @forelse ($issues as $issue)<tr><td>{{ $issue->remittance->number }}</td><td>{{ $issue->type->value }}</td><td>{{ $issue->payment_method ?? '—' }}</td><td>{{ $issue->variance ?? '—' }}</td><td>{{ $issue->status->value }}</td><td><a class="underline text-aquora-700" href="{{ route('remittances.show',$issue->remittance_id) }}">Review</a></td></tr>
+                @empty<tr><td colspan="6" class="text-center text-slate-500 py-6">No unresolved discrepancies.</td></tr>@endforelse
+            </tbody></table></div><div class="p-4">{{ $issues->links() }}</div></section>
+        @endif
+    @endif
+</div>
 </x-app-layout>
