@@ -274,6 +274,14 @@ Route::middleware([
             'edit',
         ])->name('concessionaires.edit');
 
+        Route::post('/concessionaires/{concessionaire}/ownership-transfer', [
+            ConcessionaireController::class, 'prepareTransfer',
+        ])->name('concessionaires.transfer.prepare');
+
+        Route::patch('/concessionaires/{concessionaire}/ownership-transfer/{ownershipHistory}', [
+            ConcessionaireController::class, 'completeTransfer',
+        ])->name('concessionaires.transfer.complete');
+
         Route::put('/concessionaires/{concessionaire}', [
             ConcessionaireController::class,
             'update',

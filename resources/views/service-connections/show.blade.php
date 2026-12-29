@@ -166,15 +166,18 @@
                                 @php
                                     $isCurrent = $serviceConnection->status === $connectionStatus;
 
-                                    $requiresBaseline =
-                                        $serviceConnection->status === \App\Enums\ConnectionStatus::DISCONNECTED
-                                        && $connectionStatus === \App\Enums\ConnectionStatus::ACTIVE;
+                                    $hasCurrentMeter = $serviceConnection->concessionaires->contains(
+                                        fn ($meter) => $meter->status !== \App\Enums\MeterStatus::REPLACED
+                                    );
+                                    $closedMeter = $hasCurrentMeter && $serviceConnection->status === \App\Enums\ConnectionStatus::INACTIVE;
+                                    $requiresBaseline = $connectionStatus === \App\Enums\ConnectionStatus::ACTIVE
+                                        && ($hasCurrentMeter || $serviceConnection->status === \App\Enums\ConnectionStatus::DISCONNECTED);
                                 @endphp
 
                                 <option
                                     value="{{ $connectionStatus->value }}"
                                     @selected(old('status') === $connectionStatus->value)
-                                    @disabled($isCurrent || $requiresBaseline)
+                                    @disabled($isCurrent || $requiresBaseline || $closedMeter)
                                 >
                                     {{ $connectionStatus->label() }}
 
@@ -194,6 +197,23 @@
                             </p>
                         @enderror
                     </div>
+
+                    @if ($serviceConnection->status !== \App\Enums\ConnectionStatus::INACTIVE && $serviceConnection->concessionaires->contains(fn ($meter) => $meter->status !== \App\Enums\MeterStatus::REPLACED))
+                        <div>
+                            <label for="final_reading" class="mb-1 block text-sm font-semibold text-slate-700">
+                                Actual final meter reading (m³)
+                            </label>
+                            <input type="text" inputmode="decimal" name="final_reading" id="final_reading"
+                                value="{{ old('final_reading') }}" class="aq-input"
+                                placeholder="Enter the actual current reading" required>
+                            <p class="mt-1 text-xs text-slate-500">
+                                Record today's actual observation before disconnection or closure. If unreadable or unexpected movement occurs, investigate through meter issues; do not estimate.
+                            </p>
+                            @error('final_reading')
+                                <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                            @enderror
+                        </div>
+                    @endif
 
                     <div>
                         <label
@@ -229,7 +249,7 @@
                             </p>
 
                             <p class="mt-1">
-                                Reactivating a disconnected connection requires a new baseline meter reading. This option remains unavailable until the meter-reading workflow is implemented.
+                                Reactivating a disconnected connection requires the authorized reconnection baseline workflow in Meter Readings.
                             </p>
                         </div>
 
@@ -347,6 +367,23 @@
                                 <p class="text-sm text-slate-500">
                                     Meter Number: {{ $history->meter_number }}
                                 </p>
+                            @endif
+
+                            @if ($history->baselineReading)
+                                <p class="text-sm text-slate-500">
+                                    Reconnection baseline #{{ $history->baselineReading->id }}:
+                                    {{ $history->baselineReading->current_reading }} m³ (not billable)
+                                </p>
+                            @endif
+
+                            @if ($history->finalReading)
+                                <p class="text-sm text-slate-500">
+                                    Final observation #{{ $history->finalReading->id }}:
+                                    {{ $history->finalReading->current_reading }} m³
+                                    ({{ $history->finalReading->consumption }} m³ consumed)
+                                </p>
+                            @elseif ($history->meter_number && $history->new_status !== 'ACTIVE')
+                                <p class="text-sm text-amber-700">Historical transition has no linked final observation.</p>
                             @endif
 
                             <p class="text-sm text-slate-500">

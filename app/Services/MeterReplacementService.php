@@ -2,10 +2,11 @@
 
 namespace App\Services;
 
+use App\Enums\ConnectionStatus;
 use App\Enums\MeterStatus;
-use App\Enums\ReadingStatus;
+use App\Enums\ReadingType;
+use App\Models\ClassificationHistory;
 use App\Models\Concessionaire;
-use App\Models\MeterReading;
 use App\Models\ServiceConnection;
 use App\Models\MeterReplacement;
 use App\Models\User;
@@ -18,7 +19,10 @@ use InvalidArgumentException;
 class MeterReplacementService
 {
     public function __construct(
-        private readonly AuditService $auditService
+        private readonly AuditService $auditService,
+        private readonly ClassificationHistoryService $classifications,
+        private readonly LifecycleReadingService $lifecycleReadings,
+        private readonly MeterReadingService $readings,
     ) {}
 
     /**
@@ -54,6 +58,10 @@ class MeterReplacementService
             throw ValidationException::withMessages([
                 'old_meter_number' => 'Both meter numbers are required.',
             ]);
+        }
+
+        if (! preg_match('/^[0-9]{1,50}$/D', $newMeterNumber)) {
+            throw ValidationException::withMessages(['new_meter_number' => 'Enter an unused numeric meter number.']);
         }
 
         if ($oldMeterNumber === $newMeterNumber) {
@@ -105,158 +113,73 @@ class MeterReplacementService
             $actor,
             $ipAddress
         ) {
-            // Acquire connection locks in stable order before either meter.
-            $connectionIds = Concessionaire::query()
-                ->whereIn('meter_number', [$oldMeterNumber, $newMeterNumber])
-                ->distinct()
-                ->pluck('service_connection_id');
-            ServiceConnection::query()
-                ->whereIn('id', $connectionIds)
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get();
-
-            // Lock both meters to prevent concurrent replacements.
-            $meters = Concessionaire::query()
-                ->whereIn('meter_number', [
-                    $oldMeterNumber,
-                    $newMeterNumber,
-                ])
-                ->orderBy('meter_number')
-                ->lockForUpdate()
-                ->get()
-                ->keyBy('meter_number');
-
-            $oldMeter = $meters->get($oldMeterNumber);
-            $newMeter = $meters->get($newMeterNumber);
-
-            if (! $oldMeter || ! $newMeter) {
-                throw ValidationException::withMessages([
-                    'old_meter_number' => 'One or both meter numbers do not exist.',
-                ]);
+            // Serialize all changes for the stable connection before meter records.
+            $identity = Concessionaire::query()->find($oldMeterNumber);
+            if (! $identity) {
+                throw ValidationException::withMessages(['old_meter_number' => 'The old meter does not exist.']);
+            }
+            $connection = ServiceConnection::query()->lockForUpdate()->findOrFail($identity->service_connection_id);
+            $oldMeter = Concessionaire::query()->lockForUpdate()->findOrFail($oldMeterNumber);
+            if ($oldMeter->status !== MeterStatus::ACTIVE || $connection->status !== ConnectionStatus::ACTIVE) {
+                throw ValidationException::withMessages(['old_meter_number' => 'Replacement requires one active current meter on an active connection.']);
+            }
+            if (Concessionaire::query()->whereKey($newMeterNumber)->exists()
+                || MeterReplacement::query()->where('new_meter_number', $newMeterNumber)->orWhere('old_meter_number', $newMeterNumber)->exists()) {
+                throw ValidationException::withMessages(['new_meter_number' => 'This meter number has already been used.']);
+            }
+            if ($connection->concessionaires()->where('status', '!=', MeterStatus::REPLACED->value)->count() !== 1) {
+                throw ValidationException::withMessages(['old_meter_number' => 'Resolve conflicting current meter registrations before replacement.']);
+            }
+            if (MeterReplacement::query()->where('old_meter_number', $oldMeterNumber)->exists()) {
+                throw ValidationException::withMessages(['old_meter_number' => 'This meter already has a replacement record.']);
+            }
+            $date = $replacementDate->toDateString();
+            if ($date <= $oldMeter->installation_date->format('Y-m-d')) {
+                throw ValidationException::withMessages(['replacement_date' => 'The replacement date must follow installation.']);
             }
 
-            // Validate old meter.
-            if ($oldMeter->status !== MeterStatus::ACTIVE) {
-                throw ValidationException::withMessages([
-                    'old_meter_number' => 'Only active meters can be replaced.',
-                ]);
+            // Preserve the historically applicable classification. Do not drop
+            // future changes on the replaced meter or invent missing history.
+            $period = $replacementDate->format('Y-m-01');
+            if (ClassificationHistory::query()->where('meter_number', $oldMeterNumber)
+                ->whereDate('effective_period', '>', $period)->exists()) {
+                throw ValidationException::withMessages(['replacement_date' => 'Review scheduled classification changes before replacing this meter.']);
             }
+            $classification = $this->classifications->resolveForPeriod($oldMeterNumber, $period);
 
-            // Validate replacement meter.
-            if ($newMeter->status !== MeterStatus::ACTIVE) {
-                throw ValidationException::withMessages([
-                    'new_meter_number' => 'The replacement meter must be active.',
-                ]);
-            }
+            $final = $this->lifecycleReadings->recordFinal($oldMeter, $actor,
+                ReadingType::REPLACEMENT_FINAL, $date, $this->fromMilli($oldFinalReading), $reason, 'old_final_reading');
 
-            // Both meters must belong to the same service connection.
-            if (
-                $oldMeter->service_connection_id
-                !== $newMeter->service_connection_id
-            ) {
-                throw ValidationException::withMessages([
-                    'new_meter_number' => 'Both meters must belong to the same service connection.',
-                ]);
-            }
+            $oldMeter->update(['status' => MeterStatus::REPLACED]);
+            $newMeter = Concessionaire::create([
+                ...$oldMeter->only(['service_connection_id', 'first_name', 'middle_name', 'last_name', 'establishment_name', 'contact_number']),
+                'meter_number' => $newMeterNumber,
+                'classification_id' => $classification->id,
+                'installation_date' => $date,
+                'initial_reading' => $this->fromMilli($newInitialReading),
+                'status' => MeterStatus::ACTIVE,
+                'registered_by' => $actor->id,
+                'registered_at' => now(),
+            ]);
+            $this->classifications->recordInitialAssignment($newMeter, $actor);
+            $baseline = $this->readings->createBaseline(ReadingType::INITIAL, [
+                'meter_number' => $newMeterNumber,
+                'reading_date' => $date,
+                'remarks' => $reason,
+            ], $actor, $ipAddress);
 
-            // Validate replacement date against installation dates.
-            if (
-                $replacementDate->lt(
-                    $oldMeter->installation_date
-                )
-                || $replacementDate->lt(
-                    $newMeter->installation_date
-                )
-            ) {
-                throw ValidationException::withMessages([
-                    'replacement_date' => 'The replacement date cannot precede either meter installation date.',
-                ]);
-            }
-
-            // Prevent duplicate replacement records.
-            $duplicate = MeterReplacement::query()
-                ->where(function ($query) use (
-                    $oldMeterNumber,
-                    $newMeterNumber
-                ) {
-                    $query->where(
-                        'old_meter_number',
-                        $oldMeterNumber
-                    )->orWhere(
-                        'new_meter_number',
-                        $newMeterNumber
-                    );
-                })
-                ->exists();
-
-            if ($duplicate) {
-                throw ValidationException::withMessages([
-                    'old_meter_number' => 'One of these meters already has a replacement record.',
-                ]);
-            }
-
-            // Ensure the replacement meter has no existing readings.
-            $newMeterHasReadings = MeterReading::query()
-                ->where('meter_number', $newMeterNumber)
-                ->exists();
-
-            if ($newMeterHasReadings) {
-                throw ValidationException::withMessages([
-                    'new_meter_number' => 'The replacement meter already has reading records.',
-                ]);
-            }
-
-            // Get the latest accepted reading of the old meter.
-            $latestReading = MeterReading::query()
-                ->where('meter_number', $oldMeterNumber)
-                ->whereIn('status', [
-                    ReadingStatus::SUBMITTED->value,
-                    ReadingStatus::BILLED->value,
-                ])
-                ->where('is_abnormal', false)
-                ->orderByDesc('reading_date')
-                ->orderByDesc('id')
-                ->first();
-
-            $minimumFinalReading = $latestReading
-                ? $this->toMilli(
-                    $latestReading->current_reading,
-                    'old_final_reading'
-                )
-                : $this->toMilli(
-                    $oldMeter->initial_reading,
-                    'old_final_reading'
-                );
-
-            if ($oldFinalReading < $minimumFinalReading) {
-                throw ValidationException::withMessages([
-                    'old_final_reading' => 'The final reading cannot be lower than the latest accepted meter reading.',
-                ]);
-            }
-
-            // Create the replacement history record.
             $replacement = MeterReplacement::create([
+                'service_connection_id' => $connection->id,
                 'old_meter_number' => $oldMeterNumber,
                 'new_meter_number' => $newMeterNumber,
-                'replacement_date' => $replacementDate->toDateString(),
-                'old_final_reading' => $this->fromMilli(
-                    $oldFinalReading
-                ),
-                'new_initial_reading' => $this->fromMilli(
-                    $newInitialReading
-                ),
+                'final_reading_id' => $final->id,
+                'baseline_reading_id' => $baseline->id,
+                'replacement_date' => $date,
+                'old_final_reading' => $this->fromMilli($oldFinalReading),
+                'new_initial_reading' => $this->fromMilli($newInitialReading),
                 'reason' => $reason,
                 'recorded_by' => $actor->id,
             ]);
-
-            // Mark the old meter as replaced.
-            $oldMeter->update([
-                'status' => MeterStatus::REPLACED,
-            ]);
-
-            // The new meter remains active.
-            // Its initial reading is preserved in the replacement record.
 
             // Record audit history.
             $this->auditService->record(
@@ -270,6 +193,8 @@ class MeterReplacementService
                     'old_meter_number' => $oldMeterNumber,
                     'new_meter_number' => $newMeterNumber,
                     'replacement_date' => $replacementDate->toDateString(),
+                    'final_reading_id' => $final->id,
+                    'baseline_reading_id' => $baseline->id,
                     'old_final_reading' => $this->fromMilli(
                         $oldFinalReading
                     ),

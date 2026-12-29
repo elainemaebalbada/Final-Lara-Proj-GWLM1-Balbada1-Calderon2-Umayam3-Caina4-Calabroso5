@@ -7,6 +7,8 @@ use App\Enums\MeterStatus;
 use App\Models\Concessionaire;
 use App\Models\ConcessionaireClassification;
 use App\Models\ServiceConnection;
+use App\Models\OwnershipHistory;
+use App\Services\OwnershipTransferService;
 use App\Services\AuditService;
 use App\Services\ClassificationHistoryService;
 use Illuminate\Http\Request;
@@ -159,9 +161,12 @@ class ConcessionaireController extends Controller
             'registeredBy',
         ]);
 
-        return view('concessionaires.show', compact(
-            'concessionaire'
-        ));
+        $ownershipHistories = request()->user()?->isAdmin()
+            ? OwnershipHistory::query()->where('meter_number', $concessionaire->meter_number)->with('finalReading')->orderByDesc('id')->get()
+            : collect();
+        $pendingTransfer = $ownershipHistories->firstWhere('status', OwnershipHistory::PENDING);
+
+        return view('concessionaires.show', compact('concessionaire', 'ownershipHistories', 'pendingTransfer'));
     }
 
 
@@ -224,6 +229,7 @@ class ConcessionaireController extends Controller
             ServiceConnection::query()
                 ->lockForUpdate()
                 ->findOrFail($concessionaire->service_connection_id);
+            OwnershipTransferService::assertNoPending($concessionaire->service_connection_id);
             $concessionaire = Concessionaire::query()
                 ->lockForUpdate()
                 ->findOrFail($concessionaire->meter_number);
@@ -269,6 +275,24 @@ class ConcessionaireController extends Controller
                 'success',
                 'Concessionaire information updated successfully.'
             );
+    }
+
+    public function prepareTransfer(Request $request, Concessionaire $concessionaire, OwnershipTransferService $transfers)
+    {
+        $transfers->prepare($concessionaire, $request->user(), $request->all(), $request->ip());
+
+        return redirect()->route('concessionaires.show', $concessionaire->meter_number)
+            ->with('success', 'Final observation recorded. Ownership remains unchanged until billing and settlement are verified.');
+    }
+
+    public function completeTransfer(Request $request, Concessionaire $concessionaire, OwnershipHistory $ownershipHistory, OwnershipTransferService $transfers)
+    {
+        abort_unless($ownershipHistory->meter_number === $concessionaire->meter_number, 404);
+        $data = $request->validate(['completion_reading' => 'required|string']);
+        $transfers->complete($ownershipHistory, $request->user(), $data['completion_reading'], $request->ip());
+
+        return redirect()->route('concessionaires.show', $concessionaire->meter_number)
+            ->with('success', 'Ownership transfer completed.');
     }
 
     public function store(Request $request)

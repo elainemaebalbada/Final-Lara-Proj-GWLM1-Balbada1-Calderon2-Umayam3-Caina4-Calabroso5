@@ -111,7 +111,7 @@ class MeterReadingTest extends TestCase
         User $admin,
         string $currentReading = '150.000'
     ): MeterReading {
-        return MeterReading::create([
+        $reading = MeterReading::create([
             'meter_number' => $meter->meter_number,
             'billing_period' => null,
             'reading_type' => ReadingType::DISCONNECTION_FINAL,
@@ -124,7 +124,21 @@ class MeterReadingTest extends TestCase
             'is_abnormal' => false,
             'remarks' => 'Final reading before disconnection.',
             'recorded_by' => $admin->id,
+            'verified_by' => $admin->id,
+            'verified_at' => now(),
         ]);
+        ConnectionStatusHistory::create([
+            'service_connection_id' => $meter->service_connection_id,
+            'meter_number' => $meter->meter_number,
+            'final_reading_id' => $reading->id,
+            'previous_status' => 'ACTIVE',
+            'new_status' => 'DISCONNECTED',
+            'effective_at' => now()->subDays(2),
+            'reason' => 'Disconnection evidence.',
+            'authorized_by' => $admin->id,
+        ]);
+
+        return $reading;
     }
 
     // ==========================================
@@ -990,6 +1004,7 @@ class MeterReadingTest extends TestCase
                 'service_connection_id' => $connection->id,
                 'previous_status' => 'DISCONNECTED',
                 'new_status' => 'ACTIVE',
+                'baseline_reading_id' => $reading->id,
                 'authorized_by' => $admin->id,
             ]
         );
@@ -1143,6 +1158,74 @@ class MeterReadingTest extends TestCase
             ConnectionStatus::ACTIVE,
             $connection->fresh()->status
         );
+    }
+
+    public function test_unlinked_disconnection_final_cannot_authorize_reconnection(): void
+    {
+        [$admin, $connection, $meter] = $this->createDependencies();
+        $connection->update(['status' => ConnectionStatus::DISCONNECTED]);
+        $meter->update(['status' => MeterStatus::DISCONNECTED]);
+        $this->createDisconnectionFinal($meter, $admin);
+        ConnectionStatusHistory::query()->update(['final_reading_id' => null]);
+
+        $this->expectException(ValidationException::class);
+        $this->readingService->reconnect([
+            'meter_number' => $meter->meter_number,
+            'reading_date' => now()->subDay()->toDateString(),
+            'current_reading' => '150.000',
+        ], $admin, 'Attempt without linked evidence.');
+    }
+
+    public function test_reconnection_requires_later_observation_date(): void
+    {
+        [$admin, $connection, $meter] = $this->createDependencies();
+        $connection->update(['status' => ConnectionStatus::DISCONNECTED]);
+        $meter->update(['status' => MeterStatus::DISCONNECTED]);
+        $final = $this->createDisconnectionFinal($meter, $admin);
+        $this->expectException(ValidationException::class);
+        $this->readingService->reconnect([
+            'meter_number' => $meter->meter_number,
+            'reading_date' => $final->reading_date->format('Y-m-d'),
+            'current_reading' => '150.000',
+        ], $admin, 'Ambiguous same-day observation.');
+    }
+
+    public function test_pending_reconnection_cannot_be_recorded_twice(): void
+    {
+        [$admin, $connection, $meter] = $this->createDependencies();
+        $connection->update(['status' => ConnectionStatus::DISCONNECTED]);
+        $meter->update(['status' => MeterStatus::DISCONNECTED]);
+        $this->createDisconnectionFinal($meter, $admin);
+        $data = [
+            'meter_number' => $meter->meter_number,
+            'reading_date' => now()->subDay()->toDateString(),
+            'current_reading' => '155.000',
+        ];
+        $this->readingService->reconnect($data, $admin, 'Flag unexpected movement.');
+        $this->expectException(ValidationException::class);
+        $this->readingService->reconnect($data, $admin, 'Duplicate pending baseline.');
+    }
+
+    public function test_reviewed_baseline_cannot_activate_without_current_disconnection_evidence(): void
+    {
+        [$admin, $connection, $meter] = $this->createDependencies();
+        $connection->update(['status' => ConnectionStatus::DISCONNECTED]);
+        $meter->update(['status' => MeterStatus::DISCONNECTED]);
+        $this->createDisconnectionFinal($meter, $admin);
+        $reading = $this->readingService->reconnect([
+            'meter_number' => $meter->meter_number,
+            'reading_date' => now()->subDay()->toDateString(),
+            'current_reading' => '155.000',
+        ], $admin, 'Unexpected movement requires review.');
+        $this->readingService->clearFlag($reading, $admin, 'Reviewed movement.');
+        ConnectionStatusHistory::query()->update(['final_reading_id' => null]);
+        try {
+            $this->readingService->completeReconnection($reading, $admin, 'Authorize reconnection.');
+            $this->fail('Missing current disconnection evidence should block activation.');
+        } catch (ValidationException) {
+            $this->assertSame(ConnectionStatus::DISCONNECTED, $connection->fresh()->status);
+            $this->assertSame(MeterStatus::DISCONNECTED, $meter->fresh()->status);
+        }
     }
 
     // ==========================================

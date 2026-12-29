@@ -86,6 +86,7 @@ class MeterReplacementController extends Controller
         $meters = Concessionaire::query()
             ->with('serviceConnection')
             ->where('status', MeterStatus::ACTIVE->value)
+            ->whereHas('serviceConnection', fn ($query) => $query->where('status', 'ACTIVE'))
             ->orderBy('meter_number')
             ->get();
 
@@ -111,6 +112,8 @@ class MeterReplacementController extends Controller
                 'string',
                 'max:50',
                 'different:old_meter_number',
+                'regex:/^[0-9]+$/',
+                'unique:concessionaires,meter_number',
             ],
 
             'replacement_date' => [

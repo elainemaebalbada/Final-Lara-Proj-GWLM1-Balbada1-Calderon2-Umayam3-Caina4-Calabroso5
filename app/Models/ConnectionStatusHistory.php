@@ -10,6 +10,8 @@ class ConnectionStatusHistory extends Model
     protected $fillable = [
         'service_connection_id',
         'meter_number',
+        'final_reading_id',
+        'baseline_reading_id',
         'previous_status',
         'new_status',
         'effective_at',
@@ -22,6 +24,16 @@ class ConnectionStatusHistory extends Model
         return [
             'effective_at' => 'datetime',
         ];
+    }
+
+    public function finalReading(): BelongsTo
+    {
+        return $this->belongsTo(MeterReading::class, 'final_reading_id');
+    }
+
+    public function baselineReading(): BelongsTo
+    {
+        return $this->belongsTo(MeterReading::class, 'baseline_reading_id');
     }
 
     public function serviceConnection(): BelongsTo

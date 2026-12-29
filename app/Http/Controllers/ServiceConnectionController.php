@@ -3,9 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ConnectionStatus;
+use App\Enums\MeterStatus;
+use App\Enums\ReadingType;
 use App\Models\ConnectionStatusHistory;
 use App\Models\ServiceConnection;
 use App\Services\AuditService;
+use App\Services\LifecycleReadingService;
+use App\Support\WaterOperationsAccess;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +19,8 @@ use Illuminate\Validation\ValidationException;
 class ServiceConnectionController extends Controller
 {
     public function __construct(
-        private readonly AuditService $auditService
+        private readonly AuditService $auditService,
+        private readonly LifecycleReadingService $lifecycleReadings,
     ) {}
 
     /**
@@ -202,6 +207,8 @@ class ServiceConnectionController extends Controller
             'registeredBy',
             'concessionaires.classification',
             'statusHistories.authorizedBy',
+            'statusHistories.finalReading',
+            'statusHistories.baselineReading',
         ]);
 
         return view(
@@ -315,7 +322,7 @@ class ServiceConnectionController extends Controller
         Request $request,
         ServiceConnection $serviceConnection
     ) {
-        abort_unless($request->user()?->isAdmin(), 403);
+        abort_unless(WaterOperationsAccess::allows($request->user(), 'administer'), 403);
 
         $validated = $request->validate([
             'status' => [
@@ -323,6 +330,8 @@ class ServiceConnectionController extends Controller
                 'string',
                 Rule::in(ConnectionStatus::values()),
             ],
+
+            'final_reading' => ['nullable', 'string', 'regex:/^\d{1,11}(?:\.\d{1,3})?$/D'],
 
             'reason' => [
                 'required',
@@ -359,25 +368,54 @@ class ServiceConnectionController extends Controller
                 ]);
             }
 
-            /*
-             * Reconnection requires a new baseline reading.
-             *
-             * Temporarily block this transition because
-             * the meter-reading module is not yet implemented.
-             */
-            if (
-                $previousStatus === ConnectionStatus::DISCONNECTED
-                && $newStatus === ConnectionStatus::ACTIVE
-            ) {
+            $meters = $connection->concessionaires()
+                ->where('status', '!=', MeterStatus::REPLACED->value)
+                ->orderBy('meter_number')->lockForUpdate()->get();
+            if ($meters->count() > 1) {
+                throw ValidationException::withMessages(['status' => 'Resolve conflicting current meter registrations first.']);
+            }
+
+            $meter = $meters->first();
+            $meterNumber = $meter?->meter_number;
+            $final = null;
+            $oldMeterStatus = $meter?->status->value;
+            $reason = trim($validated['reason']);
+            if (mb_strlen($reason) < 5) {
+                throw ValidationException::withMessages(['reason' => 'A meaningful reason is required.']);
+            }
+
+            // Installed connections cannot reactivate through a generic status update.
+            if ($newStatus === ConnectionStatus::ACTIVE
+                && ($meter || $previousStatus === ConnectionStatus::DISCONNECTED)) {
                 throw ValidationException::withMessages([
-                    'status' => 'Reconnection requires a new baseline meter reading. Complete the meter-reading workflow before reactivating this connection.',
+                    'status' => 'Reactivation requires an authorized baseline reading workflow.',
                 ]);
             }
 
-            // Find the current meter associated with the connection.
-            $meterNumber = $connection->concessionaires()
-                ->where('status', '!=', 'REPLACED')
-                ->value('meter_number');
+            if ($meter) {
+                if ($meter->status->value !== $previousStatus->value) {
+                    throw ValidationException::withMessages(['status' => 'Meter and connection status conflict; review the existing lifecycle records first.']);
+                }
+                if ($previousStatus === ConnectionStatus::INACTIVE) {
+                    throw ValidationException::withMessages(['status' => 'A closed metered connection cannot change status through this operation.']);
+                }
+                if (! isset($validated['final_reading']) || $validated['final_reading'] === '') {
+                    throw ValidationException::withMessages(['final_reading' => 'Enter the actual observed final reading. Never estimate it.']);
+                }
+
+                $type = $newStatus === ConnectionStatus::DISCONNECTED
+                    ? ReadingType::DISCONNECTION_FINAL
+                    : ReadingType::CLOSURE_FINAL;
+
+                // The status is effective now, so record today's actual observation.
+                $final = $this->lifecycleReadings->recordFinal(
+                    $meter, $actor, $type, now('Asia/Manila')->toDateString(),
+                    $validated['final_reading'], $reason, 'final_reading', 'final_reading'
+                );
+                $meter->update(['status' => MeterStatus::from($newStatus->value)]);
+            } elseif (isset($validated['final_reading'])) {
+                throw ValidationException::withMessages(['final_reading' => 'An unmetered connection has no meter observation to record.']);
+            }
 
             // Update the connection status.
             $connection->status = $newStatus;
@@ -387,6 +425,7 @@ class ServiceConnectionController extends Controller
             ConnectionStatusHistory::create([
                 'service_connection_id' => $connection->id,
                 'meter_number' => $meterNumber,
+                'final_reading_id' => $final?->id,
                 'previous_status' => $previousStatus->value,
                 'new_status' => $newStatus->value,
                 'effective_at' => now(),
@@ -403,9 +442,16 @@ class ServiceConnectionController extends Controller
                 'Service connection status changed.',
                 [
                     'status' => $previousStatus->value,
+                    ...($meter ? ['meter_status' => $oldMeterStatus] : []),
                 ],
                 [
                     'status' => $newStatus->value,
+                    ...($meter ? [
+                        'meter_status' => $meter->status->value,
+                        'final_reading_id' => $final?->id,
+                        'final_reading' => $final?->current_reading,
+                        'consumption' => $final?->consumption,
+                    ] : []),
                 ],
                 trim($validated['reason']),
                 $request->ip()

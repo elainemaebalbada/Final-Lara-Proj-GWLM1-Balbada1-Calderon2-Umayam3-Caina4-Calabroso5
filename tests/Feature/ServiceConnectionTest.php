@@ -4,6 +4,10 @@ namespace Tests\Feature;
 
 use App\Enums\ConnectionStatus;
 use App\Enums\MeterStatus;
+use App\Enums\ReadingStatus;
+use App\Enums\ReadingType;
+use App\Models\MeterReading;
+use App\Services\AuditService;
 use App\Http\Controllers\ServiceConnectionController;
 use App\Models\ActivityLog;
 use App\Models\Concessionaire;
@@ -145,7 +149,7 @@ class ServiceConnectionTest extends TestCase
             'last_name' => 'Dela Cruz',
             'establishment_name' => null,
             'contact_number' => '09123456789',
-            'installation_date' => '2026-12-23',
+            'installation_date' => now('Asia/Manila')->subDays(6)->toDateString(),
             'initial_reading' => 0.000,
             'status' => MeterStatus::ACTIVE,
             'registered_by' => $admin->id,
@@ -156,13 +160,15 @@ class ServiceConnectionTest extends TestCase
         User $admin,
         ServiceConnection $connection,
         string $status,
-        string $reason = 'Authorized administrative status change.'
+        string $reason = 'Authorized administrative status change.',
+        ?string $finalReading = null
     ) {
         return $this->actingAs($admin)->patch(
             route('service-connections.status', $connection),
             [
                 'status' => $status,
                 'reason' => $reason,
+                ...($finalReading !== null ? ['final_reading' => $finalReading] : []),
             ]
         );
     }
@@ -998,7 +1004,8 @@ class ServiceConnectionTest extends TestCase
         $this->changeStatus(
             $admin,
             $connection,
-            'DISCONNECTED'
+            'DISCONNECTED',
+            finalReading: '12.345'
         );
 
         $this->assertDatabaseHas('connection_status_histories', [
@@ -1144,14 +1151,15 @@ class ServiceConnectionTest extends TestCase
         $this->changeStatus(
             $admin,
             $connection,
-            'DISCONNECTED'
+            'DISCONNECTED',
+            finalReading: '12.345'
         );
 
         $this->assertDatabaseHas('concessionaires', [
             'meter_number' => '0000123456',
             'service_connection_id' => $connection->id,
             'first_name' => 'Juan',
-            'status' => 'ACTIVE',
+            'status' => 'DISCONNECTED',
         ]);
     }
 
@@ -1172,4 +1180,160 @@ class ServiceConnectionTest extends TestCase
             'current_ownership_version' => 1,
         ]);
     }
+    public function test_metered_disconnection_requires_actual_reading_and_preserves_state_on_failure(): void
+    {
+        $admin = $this->createAdmin();
+        $connection = $this->createConnection($admin);
+        $meter = $this->createConcessionaire($admin, $connection);
+
+        $this->changeStatus($admin, $connection, 'DISCONNECTED')->assertSessionHasErrors('final_reading');
+        $this->assertSame(ConnectionStatus::ACTIVE, $connection->fresh()->status);
+        $this->assertSame(MeterStatus::ACTIVE, $meter->fresh()->status);
+        $this->assertDatabaseCount('meter_readings', 0);
+        $this->assertDatabaseCount('connection_status_histories', 0);
+    }
+
+    public function test_disconnection_persists_actual_billable_final_reading_and_audit(): void
+    {
+        $admin = $this->createAdmin();
+        $connection = $this->createConnection($admin);
+        $meter = $this->createConcessionaire($admin, $connection);
+        $this->changeStatus($admin, $connection, 'DISCONNECTED', finalReading: '12.345')->assertSessionHasNoErrors();
+        $history = ConnectionStatusHistory::query()->sole();
+        $reading = $history->finalReading;
+        $this->assertSame(ReadingType::DISCONNECTION_FINAL, $reading->reading_type);
+        $this->assertSame('12.345', $reading->consumption);
+        $this->assertTrue($reading->isBillable());
+        $this->assertSame(ConnectionStatus::DISCONNECTED, $connection->fresh()->status);
+        $this->assertSame(MeterStatus::DISCONNECTED, $meter->fresh()->status);
+        $this->assertSame(1, $connection->fresh()->current_ownership_version);
+        $log = ActivityLog::query()->where('action', 'STATUS_CHANGE')->sole();
+        $this->assertSame($reading->id, $log->new_values['final_reading_id']);
+    }
+
+    public function test_active_meter_closure_records_final_evidence(): void
+    {
+        $admin = $this->createAdmin();
+        $connection = $this->createConnection($admin);
+        $meter = $this->createConcessionaire($admin, $connection);
+        $this->changeStatus($admin, $connection, 'INACTIVE', finalReading: '0.000')->assertSessionHasNoErrors();
+        $reading = ConnectionStatusHistory::query()->sole()->finalReading;
+        $this->assertSame(ReadingType::CLOSURE_FINAL, $reading->reading_type);
+        $this->assertSame('0.000', $reading->consumption);
+        $this->assertSame(MeterStatus::INACTIVE, $meter->fresh()->status);
+        $this->changeStatus($admin, $connection, 'ACTIVE')->assertSessionHasErrors('status');
+        $this->assertSame(ConnectionStatus::INACTIVE, $connection->fresh()->status);
+    }
+
+    public function test_disconnected_meter_closure_requires_new_actual_observation_without_movement(): void
+    {
+        $admin = $this->createAdmin();
+        $connection = $this->createConnection($admin);
+        $meter = $this->createConcessionaire($admin, $connection);
+        $this->changeStatus($admin, $connection, 'DISCONNECTED', finalReading: '7.000')->assertSessionHasNoErrors();
+        $final = ConnectionStatusHistory::query()->sole()->finalReading;
+        $this->travel(1)->days();
+        $this->changeStatus($admin, $connection, 'INACTIVE', finalReading: '8.000')->assertSessionHasErrors('final_reading');
+        $this->assertDatabaseCount('meter_readings', 1);
+        $this->assertSame(ConnectionStatus::DISCONNECTED, $connection->fresh()->status);
+        $this->changeStatus($admin, $connection, 'INACTIVE', finalReading: '7.000')->assertSessionHasNoErrors();
+        $closure = ConnectionStatusHistory::query()->where('new_status', 'INACTIVE')->sole()->finalReading;
+        $this->assertSame(ReadingType::CLOSURE_FINAL, $closure->reading_type);
+        $this->assertSame($final->id, $closure->previous_reading_id);
+        $this->assertSame('0.000', $closure->consumption);
+        $this->assertSame(MeterStatus::INACTIVE, $meter->fresh()->status);
+        $this->travelBack();
+    }
+
+    public function test_unresolved_reading_blocks_disconnection(): void
+    {
+        $admin = $this->createAdmin();
+        $connection = $this->createConnection($admin);
+        $meter = $this->createConcessionaire($admin, $connection);
+        MeterReading::create([
+            'meter_number' => $meter->meter_number,
+            'billing_period' => now('Asia/Manila')->startOfMonth()->toDateString(),
+            'reading_type' => ReadingType::REGULAR,
+            'previous_reading' => '0.000',
+            'current_reading' => '5.000',
+            'consumption' => '5.000',
+            'reading_date' => now('Asia/Manila')->subDay()->toDateString(),
+            'status' => ReadingStatus::FLAGGED,
+            'is_abnormal' => true,
+            'recorded_by' => $admin->id,
+        ]);
+        $this->changeStatus($admin, $connection, 'DISCONNECTED', finalReading: '6.000')->assertSessionHasErrors('final_reading');
+        $this->assertDatabaseCount('meter_readings', 1);
+        $this->assertDatabaseCount('connection_status_histories', 0);
+    }
+
+    public function test_audit_failure_rolls_back_metered_disconnection(): void
+    {
+        $admin = $this->createAdmin();
+        $connection = $this->createConnection($admin);
+        $meter = $this->createConcessionaire($admin, $connection);
+        $this->mock(AuditService::class)->shouldReceive('record')->once()->andThrow(new \RuntimeException('Audit failed.'));
+        $this->withoutExceptionHandling();
+        try {
+            $this->changeStatus($admin, $connection, 'DISCONNECTED', finalReading: '2.000');
+            $this->fail('Expected audit failure.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Audit failed.', $exception->getMessage());
+        }
+        $this->assertSame(ConnectionStatus::ACTIVE, $connection->fresh()->status);
+        $this->assertSame(MeterStatus::ACTIVE, $meter->fresh()->status);
+        $this->assertDatabaseCount('meter_readings', 0);
+        $this->assertDatabaseCount('connection_status_histories', 0);
+    }
+
+    public function test_disconnected_legacy_meter_without_linked_evidence_cannot_close(): void
+    {
+        $admin = $this->createAdmin();
+        $connection = $this->createConnection($admin, ['status' => 'DISCONNECTED']);
+        $meter = $this->createConcessionaire($admin, $connection);
+        $meter->update(['status' => MeterStatus::DISCONNECTED]);
+        $this->changeStatus($admin, $connection, 'INACTIVE', finalReading: '0.000')->assertSessionHasErrors('final_reading');
+        $this->assertSame(ConnectionStatus::DISCONNECTED, $connection->fresh()->status);
+        $this->assertDatabaseCount('meter_readings', 0);
+    }
+
+    public function test_repeated_disconnections_have_distinct_linked_reconnection_baselines(): void
+    {
+        $admin = $this->createAdmin();
+        $connection = $this->createConnection($admin);
+        $meter = $this->createConcessionaire($admin, $connection);
+        $service = app(\App\Services\MeterReadingService::class);
+
+        $this->changeStatus($admin, $connection, 'DISCONNECTED', finalReading: '5.000')->assertSessionHasNoErrors();
+        $firstFinal = ConnectionStatusHistory::query()->where('new_status', 'DISCONNECTED')->sole()->finalReading;
+        $this->travel(1)->days();
+        $first = $service->reconnect([
+            'meter_number' => $meter->meter_number,
+            'reading_date' => now('Asia/Manila')->toDateString(),
+            'current_reading' => '5.000',
+        ], $admin, 'First authorized reconnection.');
+        $this->assertSame($firstFinal->id, $first->previous_reading_id);
+
+        $this->travel(1)->days();
+        $this->changeStatus($admin, $connection, 'DISCONNECTED', finalReading: '7.000')->assertSessionHasNoErrors();
+        $secondFinal = ConnectionStatusHistory::query()->where('new_status', 'DISCONNECTED')->orderByDesc('id')->firstOrFail()->finalReading;
+        $this->assertSame($first->id, $secondFinal->previous_reading_id);
+        $this->travel(1)->days();
+        $second = $service->reconnect([
+            'meter_number' => $meter->meter_number,
+            'reading_date' => now('Asia/Manila')->toDateString(),
+            'current_reading' => '7.000',
+        ], $admin, 'Second authorized reconnection.');
+
+        $this->assertSame($secondFinal->id, $second->previous_reading_id);
+        $this->assertNotEquals($first->id, $second->id);
+        $this->assertNull($second->consumption);
+        $this->assertNull($second->billing_period);
+        $this->assertSame(ConnectionStatus::ACTIVE, $connection->fresh()->status);
+        $this->assertSame(MeterStatus::ACTIVE, $meter->fresh()->status);
+        $this->assertDatabaseHas('connection_status_histories', ['new_status' => 'ACTIVE', 'baseline_reading_id' => $first->id]);
+        $this->assertDatabaseHas('connection_status_histories', ['new_status' => 'ACTIVE', 'baseline_reading_id' => $second->id]);
+        $this->travelBack();
+    }
+
 }
