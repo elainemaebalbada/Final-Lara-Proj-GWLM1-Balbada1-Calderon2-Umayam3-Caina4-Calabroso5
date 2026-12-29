@@ -101,7 +101,7 @@
         </x-page-heading>
 
         {{-- Meter availability warning --}}
-        @if ($meters->count() < 2)
+        @if ($meters->isEmpty())
 
             <div
                 role="status"
@@ -125,7 +125,7 @@
                 </svg>
 
                 <p>
-                    At least two active meters must be registered before a replacement can be recorded.
+                    An active installed meter is required before a replacement can be recorded.
                 </p>
 
             </div>
@@ -201,33 +201,22 @@
                                 <span class="text-red-500">*</span>
                             </label>
 
-                            <select
+                            <input
+                                type="text"
                                 name="new_meter_number"
                                 id="new_meter_number"
+                                value="{{ old('new_meter_number') }}"
+                                inputmode="numeric"
+                                pattern="[0-9]+"
+                                maxlength="50"
                                 required
                                 class="aq-input mt-1"
+                                placeholder="Enter unused meter number"
                             >
 
-                                <option value="">Select replacement meter</option>
-
-                                @foreach ($meters as $meter)
-
-                                    <option
-                                        value="{{ $meter->meter_number }}"
-                                        data-connection="{{ $meter->service_connection_id }}"
-                                        @selected(old('new_meter_number') === $meter->meter_number)
-                                    >
-                                        {{ $meter->meter_number }}
-                                        &mdash;
-                                        {{ $meter->first_name }} {{ $meter->last_name }}
-                                    </option>
-
-                                @endforeach
-
-                            </select>
-
                             <p class="mt-1 text-xs text-slate-500">
-                                The replacement meter must belong to the same service connection.
+                                AQUORA registers the new meter on the existing service connection.
+                                Enter the actual final and initial readings; do not estimate missing values.
                             </p>
 
                             @error('new_meter_number')
@@ -379,7 +368,7 @@
 
                 <button
                     type="submit"
-                    @disabled($meters->count() < 2)
+                    @disabled($meters->isEmpty())
                     class="aq-button-primary disabled:opacity-50
                            disabled:cursor-not-allowed"
                 >
@@ -391,69 +380,5 @@
         </form>
 
     </div>
-
-    {{-- Preserve same-service-connection filtering --}}
-    <script>
-
-        function initializeMeterReplacementForm() {
-
-            const oldMeter = document.getElementById('old_meter_number');
-            const newMeter = document.getElementById('new_meter_number');
-
-            if (!oldMeter || !newMeter) {
-                return;
-            }
-
-            function updateNewMeterOptions() {
-
-                const oldOption = oldMeter.options[oldMeter.selectedIndex];
-                const oldConnection = oldOption?.dataset.connection;
-
-                Array.from(newMeter.options).forEach(option => {
-
-                    if (!option.value) {
-                        option.hidden = false;
-                        return;
-                    }
-
-                    const sameMeter = option.value === oldMeter.value;
-
-                    const differentConnection =
-                        oldConnection &&
-                        option.dataset.connection !== oldConnection;
-
-                    option.hidden = sameMeter || differentConnection;
-
-                });
-
-                const selectedOption =
-                    newMeter.options[newMeter.selectedIndex];
-
-                if (selectedOption?.hidden) {
-                    newMeter.value = '';
-                }
-
-            }
-
-            oldMeter.addEventListener('change', updateNewMeterOptions);
-
-            updateNewMeterOptions();
-
-        }
-
-        if (document.readyState === 'loading') {
-
-            document.addEventListener(
-                'DOMContentLoaded',
-                initializeMeterReplacementForm
-            );
-
-        } else {
-
-            initializeMeterReplacementForm();
-
-        }
-
-    </script>
 
 </x-app-layout>

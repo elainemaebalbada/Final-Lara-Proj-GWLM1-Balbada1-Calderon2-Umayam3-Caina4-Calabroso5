@@ -8,6 +8,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class MeterReplacement extends Model
 {
     protected $fillable = [
+        'service_connection_id',
+        'final_reading_id',
+        'baseline_reading_id',
         'old_meter_number',
         'new_meter_number',
         'replacement_date',
@@ -27,6 +30,16 @@ class MeterReplacement extends Model
             'old_final_reading' => 'decimal:3',
             'new_initial_reading' => 'decimal:3',
         ];
+    }
+
+    public function finalReading(): BelongsTo
+    {
+        return $this->belongsTo(MeterReading::class, 'final_reading_id');
+    }
+
+    public function baselineReading(): BelongsTo
+    {
+        return $this->belongsTo(MeterReading::class, 'baseline_reading_id');
     }
 
     /**
