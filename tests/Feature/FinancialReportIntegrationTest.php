@@ -560,4 +560,66 @@ class FinancialReportIntegrationTest extends TestCase
         $this->rejected(fn () => $this->reports()->getCollectionSummary($this->admin, '2026-06-20', '2026-06-20', ['payment_method' => 'UNKNOWN']), 'filters');
         $this->rejected(fn () => $this->reports()->getReconciliationSummary($this->admin, '2026-06-20', '2026-06-20', ['meter_number' => '00010001']), 'filters');
     }
+
+    public function test_report_workspace_and_download_limit_collections_to_authenticated_collector(): void
+    {
+        $this->bill();
+        $own = $this->pay('40.00');
+        $other = User::factory()->collector()->create();
+        $otherPayment = $this->payment($other, '50.00');
+        $query = ['tab' => 'collections', 'from' => '2026-06-20', 'through' => '2026-06-20', 'group' => 'monthly'];
+        foreach (['reports.index', 'reports.print', 'reports.export'] as $route) {
+            $this->actingAs($this->collector)->get(route($route, $query))
+                ->assertOk()->assertSee($own->number)->assertDontSee($otherPayment->number);
+            $this->get(route($route, $query + ['filters' => ['collector_id' => $other->id]]))->assertForbidden();
+        }
+        $this->get(route('reports.index', $query))->assertSee('₱40.00')->assertSee('Collection Summary by Month');
+        $this->get(route('reports.export', $query))->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+    }
+
+    public function test_all_report_endpoints_reject_organization_wide_reports_for_collectors(): void
+    {
+        $this->actingAs($this->collector);
+        foreach (['reports.index', 'reports.print', 'reports.export'] as $route) {
+            foreach (['billing', 'aging', 'financial_activity'] as $tab) {
+                $this->get(route($route, ['tab' => $tab]))->assertForbidden();
+            }
+        }
+    }
+
+    public function test_billing_and_aging_web_reports_display_posted_balances(): void
+    {
+        $bill = $this->bill();
+        $this->pay('40.00');
+        $this->actingAs($this->treasurer);
+        foreach (['billing', 'aging'] as $tab) {
+            $this->get(route('reports.index', ['tab' => $tab]))
+                ->assertOk()->assertSee($bill->number)->assertSee('110.00');
+            $this->get(route('reports.print', ['tab' => $tab]))
+                ->assertOk()->assertSee($bill->number)->assertSee('110.00');
+            $this->get(route('reports.export', ['tab' => $tab]))
+                ->assertOk()->assertSee($bill->number)->assertSee('110.00');
+        }
+    }
+
+    public function test_report_http_rejects_invalid_dates_and_unsupported_filters(): void
+    {
+        $this->actingAs($this->admin);
+        $this->getJson(route('reports.index', ['tab' => 'collections', 'from' => '2026-06-21', 'through' => '2026-06-20']))
+            ->assertUnprocessable();
+        $this->getJson(route('reports.export', ['tab' => 'billing', 'filters' => ['payment_method' => 'CASH']]))
+            ->assertUnprocessable();
+        $this->getJson(route('reports.print', ['tab' => 'aging', 'as_of_date' => '2026-06-21']))
+            ->assertUnprocessable();
+    }
+
+    public function test_unsubmitted_reconciliation_workspace_and_csv_show_payment_evidence(): void
+    {
+        $this->bill();
+        $own = $this->pay('50.00');
+        $query = ['tab' => 'reconciliation', 'filters' => ['status' => 'NOT_SUBMITTED']];
+        $this->actingAs($this->collector)->get(route('reports.index', $query))
+            ->assertOk()->assertSee($own->number)->assertSee('NOT_SUBMITTED');
+        $this->get(route('reports.export', $query))->assertOk()->assertSee($own->number);
+    }
 }

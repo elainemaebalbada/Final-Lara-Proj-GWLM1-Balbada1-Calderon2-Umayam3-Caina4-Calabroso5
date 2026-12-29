@@ -2,122 +2,124 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Reports\ReportService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ReportController extends Controller
 {
-    private const REPORTS = [
-        'collections' => [
-            'label' => 'Collections',
-            'metrics' => [
-                'Gross Collections',
-                'Completed Refunds',
-                'Net Collections',
-            ],
-            'tables' => [
-                'Collection Summary by Period' => [
-                    'Period', 'Gross Collections', 'Refunds', 'Net Collections',
-                ],
-                'Collection Activity' => [
-                    'Date', 'Collector', 'Payment Channel',
-                    'Gross Amount', 'Refund Amount', 'Status',
-                ],
-            ],
-        ],
-        'billing' => [
-            'label' => 'Billing and Efficiency',
-            'metrics' => [
-                'Net Billed',
-                'Applied Payments',
-                'Collection Efficiency',
-            ],
-            'tables' => [
-                'Billing Summary' => [
-                    'Measure', 'Amount',
-                ],
-                'Billing Records' => [
-                    'Meter Number', 'Original Amount', 'Debit',
-                    'Credit', 'Net Billed', 'Settlement',
-                ],
-            ],
-        ],
-        'aging' => [
-            'label' => 'Outstanding Aging',
-            'metrics' => [
-                'Outstanding Balance',
-                'Overdue Balance',
-                'Outstanding Bills',
-            ],
-            'tables' => [
-                'Outstanding Balance Aging' => [
-                    'Aging Period', 'Number of Bills', 'Outstanding Balance',
-                ],
-                'Outstanding Bills' => [
-                    'Meter Number', 'Due Date',
-                    'Days Overdue', 'Outstanding Balance',
-                ],
-            ],
-        ],
-        'reconciliation' => [
-            'label' => 'Reconciliation',
-            'metrics' => [
-                'Gross Collections',
-                'Reconciled Collections',
-                'Pending Reconciliation',
-            ],
-            'tables' => [
-                'Reconciliation Records' => [
-                    'Date', 'Collector', 'Payment Channel',
-                    'Expected Amount', 'Verified Amount', 'Status',
-                ],
-            ],
-        ],
+    private const TABS = [
+        'collections' => 'Collections',
+        'billing' => 'Billing and Efficiency',
+        'aging' => 'Outstanding Aging',
+        'reconciliation' => 'Reconciliation',
+        'financial_activity' => 'Financial Corrections',
     ];
+
+    private const FILTERS = [
+        'collections' => ['collector_id', 'payment_method', 'classification_id', 'meter_number', 'owner', 'status'],
+        'billing' => ['classification_id', 'meter_number', 'owner', 'status'],
+        'aging' => ['classification_id', 'meter_number', 'owner', 'status'],
+        'reconciliation' => ['collector_id', 'payment_method', 'status'],
+        'financial_activity' => ['classification_id', 'meter_number', 'owner'],
+    ];
+
+    private const STATUSES = [
+        'collections' => ['RECORDED', 'REVERSED'],
+        'billing' => ['UNPAID', 'PARTIALLY_PAID', 'PAID'],
+        'aging' => ['UNPAID', 'PARTIALLY_PAID', 'PAID'],
+        'reconciliation' => ['SUBMITTED', 'UNDER_REVIEW', 'DISCREPANCY', 'RECONCILED', 'VOIDED', 'NOT_SUBMITTED'],
+        'financial_activity' => [],
+    ];
+
+    public function __construct(private readonly ReportService $reports) {}
 
     public function index(Request $request): View
     {
-        $employee = $request->user();
+        return view('reports.index', $this->data($request));
+    }
 
-        abort_unless(
-            $employee && (
-                $employee->isAdmin()
-                || $employee->isTreasurer()
-                || $employee->isCollector()
-            ),
-            403
-        );
+    public function printable(Request $request): Response
+    {
+        return response()->view('reports.print', $this->data($request))
+            ->header('Cache-Control', 'private, no-store');
+    }
 
-        $collectorOnly = $employee->isCollector();
+    public function export(Request $request): Response
+    {
+        $context = $this->context($request);
+        $csv = $this->reports->export($request->user(), $context['activeTab'], $context['parameters']);
 
-        $allowedTabs = $collectorOnly
-            ? ['collections', 'reconciliation']
-            : array_keys(self::REPORTS);
-
-        $activeTab = $request->query('tab', 'collections');
-
-        abort_unless(
-            is_string($activeTab)
-            && array_key_exists($activeTab, self::REPORTS),
-            404
-        );
-
-        abort_unless(
-            in_array($activeTab, $allowedTabs, true),
-            403
-        );
-
-        $tabs = array_intersect_key(
-            self::REPORTS,
-            array_flip($allowedTabs)
-        );
-
-        return view('reports.index', [
-            'tabs' => $tabs,
-            'activeTab' => $activeTab,
-            'report' => self::REPORTS[$activeTab],
-            'collectorOnly' => $collectorOnly,
-            'dataAvailable' => false,
+        return response($csv, 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="aquora-'.$context['activeTab'].'.csv"',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
+    }
+
+    private function context(Request $request): array
+    {
+        $actor = $request->user();
+        abort_unless($actor && ($actor->isAdmin() || $actor->isTreasurer() || $actor->isCollector()), 403);
+        $collectorOnly = $actor->isCollector();
+        $tabs = $collectorOnly ? array_intersect_key(self::TABS, array_flip(['collections', 'reconciliation'])) : self::TABS;
+        $tab = $request->query('tab', 'collections');
+        abort_unless(is_string($tab) && isset(self::TABS[$tab]), 404);
+        abort_unless(isset($tabs[$tab]), 403);
+        $fields = self::FILTERS[$tab];
+        $statuses = self::STATUSES[$tab];
+        $validated = $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'through' => ['nullable', 'date_format:Y-m-d'],
+            'as_of_date' => ['nullable', 'date_format:Y-m-d'],
+            'group' => ['nullable', Rule::in(['daily', 'monthly', 'annual'])],
+            'filters' => ['nullable', 'array:'.implode(',', $fields)],
+            'filters.collector_id' => ['nullable', 'regex:/^[1-9][0-9]{0,17}$/D'],
+            'filters.classification_id' => ['nullable', 'regex:/^[1-9][0-9]{0,17}$/D'],
+            'filters.payment_method' => ['nullable', Rule::in(['CASH', 'EWALLET', 'BANK_TRANSFER'])],
+            'filters.meter_number' => ['nullable', 'string', 'max:150'],
+            'filters.owner' => ['nullable', 'string', 'max:150'],
+            'filters.status' => ['nullable', Rule::in($statuses)],
+        ]);
+        $filters = array_filter($validated['filters'] ?? [], fn ($v) => $v !== null && $v !== '');
+        $asOf = $validated['as_of_date'] ?? null;
+        $end = $asOf ?? now('Asia/Manila')->toDateString();
+        $from = $validated['from'] ?? substr($end, 0, 7).'-01';
+        $through = $validated['through'] ?? $end;
+        if ($tab === 'aging' && (isset($validated['from']) || isset($validated['through']))) {
+            throw ValidationException::withMessages(['from' => 'Outstanding aging uses only the reporting cutoff.']);
+        }
+
+        $parameters = ['filters' => $filters, 'as_of_date' => $asOf];
+        if ($tab !== 'aging') {
+            $parameters += ['from' => $from, 'through' => $through];
+        }
+        $group = $validated['group'] ?? 'daily';
+        $query = ['tab' => $tab, ...$parameters, 'group' => $group];
+
+        return ['tabs' => $tabs, 'activeTab' => $tab, 'collectorOnly' => $collectorOnly,
+            'fields' => $fields, 'statuses' => $statuses, 'filters' => $filters,
+            'from' => $from, 'through' => $through, 'asOf' => $asOf,
+            'group' => $group, 'parameters' => $parameters, 'query' => $query];
+    }
+
+    private function data(Request $request): array
+    {
+        $context = $this->context($request);
+        $actor = $request->user();
+        ['activeTab' => $tab, 'from' => $from, 'through' => $through, 'asOf' => $asOf, 'filters' => $filters] = $context;
+        $result = match ($tab) {
+            'collections' => $this->reports->getCollectionSummary($actor, $from, $through, $filters, $asOf),
+            'billing' => $this->reports->getFinancialSummary($actor, $from, $through, $filters, $asOf),
+            'aging' => $this->reports->getOutstandingSummary($actor, $asOf, $filters),
+            'reconciliation' => $this->reports->getReconciliationSummary($actor, $from, $through, $filters, $asOf),
+            'financial_activity' => $this->reports->getFinancialActivity($actor, $from, $through, $filters, $asOf),
+        };
+
+        return $context + ['result' => $result];
     }
 }

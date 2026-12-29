@@ -1,139 +1,25 @@
-<x-compact-filters>
-
-    <fieldset disabled
-              class="aq-filters min-w-0
-              {{ $activeTab === 'collections'
-                  ? 'aq-filters--reports-collections'
-                  : ($activeTab === 'reconciliation'
-                      ? 'aq-filters--reports-reconciliation'
-                      : 'aq-filters--reports-cutoff') }}">
-
-        @if (in_array(
-            $activeTab,
-            ['collections', 'reconciliation'],
-            true
-        ))
-
-            <div>
-
-                <label for="date_from" class="aq-label">
-                    From
-                </label>
-
-                <input id="date_from"
-                       type="date"
-                       class="aq-input w-full
-                              disabled:bg-slate-50">
-
-            </div>
-
-            <div>
-
-                <label for="date_to" class="aq-label">
-                    Through
-                </label>
-
-                <input id="date_to"
-                       type="date"
-                       class="aq-input w-full
-                              disabled:bg-slate-50">
-
-            </div>
-
-            <div>
-
-                <label for="collector" class="aq-label">
-                    Collector
-                </label>
-
-                <select id="collector"
-                        class="aq-input w-full
-                               disabled:bg-slate-50">
-
-                    <option>
-                        {{ $collectorOnly
-                            ? 'My collections'
-                            : 'All collectors' }}
-                    </option>
-
-                </select>
-
-            </div>
-
-            <div>
-
-                <label for="channel" class="aq-label">
-                    Payment Channel
-                </label>
-
-                <select id="channel"
-                        class="aq-input w-full
-                               disabled:bg-slate-50">
-
-                    <option>All channels</option>
-                    <option>Cash</option>
-                    <option>E-wallet</option>
-                    <option>Bank transfer</option>
-
-                </select>
-
-            </div>
-
-            @if ($activeTab === 'collections')
-
-                <div>
-
-                    <label for="group_by"
-                           class="aq-label">
-                        Group By
-                    </label>
-
-                    <select id="group_by"
-                            class="aq-input w-full
-                                   disabled:bg-slate-50">
-
-                        <option>Day</option>
-                        <option>Month</option>
-                        <option>Year</option>
-
-                    </select>
-
-                </div>
-
-            @endif
-
-        @else
-
-            <div>
-
-                <label for="cutoff_date"
-                       class="aq-label">
-                    As Of Date
-                </label>
-
-                <input id="cutoff_date"
-                       type="date"
-                       class="aq-input w-full
-                              disabled:bg-slate-50">
-
-            </div>
-
+<section class="aq-card p-4">
+    <form method="GET" action="{{ route('reports.index') }}" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 items-end">
+        <input type="hidden" name="tab" value="{{ $activeTab }}">
+        @if ($activeTab !== 'aging')
+            <label class="aq-label">From<input class="aq-input" type="date" name="from" value="{{ $from }}" required max="{{ now('Asia/Manila')->toDateString() }}"></label>
+            <label class="aq-label">Through<input class="aq-input" type="date" name="through" value="{{ $through }}" required max="{{ now('Asia/Manila')->toDateString() }}"></label>
         @endif
-
-        <div class="aq-filter-actions">
-
-            <button type="button"
-                    class="aq-button-primary">
-                Apply Filters
-            </button>
-
-            <button type="button"
-                    class="aq-button-secondary">
-                Reset
-            </button>
-
-        </div>
-
-    </fieldset>
-
-</x-compact-filters>
+        <label class="aq-label">Historical cutoff (optional)<input class="aq-input" type="date" name="as_of_date" value="{{ $asOf }}" max="{{ now('Asia/Manila')->toDateString() }}"></label>
+        @if ($activeTab === 'collections')
+            <label class="aq-label">Group by<select name="group" class="aq-input">@foreach (['daily'=>'Day','monthly'=>'Month','annual'=>'Year'] as $value=>$label)<option value="{{ $value }}" @selected($group === $value)>{{ $label }}</option>@endforeach</select></label>
+        @endif
+        @foreach (['collector_id'=>'Collector ID','classification_id'=>'Classification ID','meter_number'=>'Exact meter number','owner'=>'Exact owner name'] as $field=>$label)
+            @if (in_array($field, $fields, true) && !($collectorOnly && $field === 'collector_id'))
+                <label class="aq-label">{{ $label }}<input class="aq-input" name="filters[{{ $field }}]" value="{{ $filters[$field] ?? '' }}" maxlength="{{ str_ends_with($field, '_id') ? 18 : 150 }}" @if(str_ends_with($field,'_id')) inputmode="numeric" pattern="[1-9][0-9]*" @endif></label>
+            @endif
+        @endforeach
+        @if (in_array('payment_method', $fields, true))
+            <label class="aq-label">Payment channel<select class="aq-input" name="filters[payment_method]"><option value="">All</option>@foreach (['CASH'=>'Cash','EWALLET'=>'E-wallet','BANK_TRANSFER'=>'Bank transfer'] as $value=>$label)<option value="{{ $value }}" @selected(($filters['payment_method'] ?? '') === $value)>{{ $label }}</option>@endforeach</select></label>
+        @endif
+        @if ($statuses)
+            <label class="aq-label">Status<select class="aq-input" name="filters[status]"><option value="">All</option>@foreach ($statuses as $status)<option value="{{ $status }}" @selected(($filters['status'] ?? '') === $status)>{{ str($status)->replace('_',' ')->title() }}</option>@endforeach</select></label>
+        @endif
+        <div class="flex gap-2"><button class="aq-button-primary">Apply filters</button><a href="{{ route('reports.index', ['tab' => $activeTab]) }}" class="aq-button-secondary">Reset</a></div>
+    </form>
+</section>

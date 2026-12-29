@@ -88,6 +88,8 @@ Route::middleware([
         \App\Http\Controllers\ReportController::class,
         'index',
     ])->name('reports.index');
+    Route::get('/reports/export', [\App\Http\Controllers\ReportController::class, 'export'])->name('reports.export');
+    Route::get('/reports/print', [\App\Http\Controllers\ReportController::class, 'printable'])->name('reports.print');
 
     Route::middleware('role:STAFF')
         ->prefix('correction-requests/mine')
