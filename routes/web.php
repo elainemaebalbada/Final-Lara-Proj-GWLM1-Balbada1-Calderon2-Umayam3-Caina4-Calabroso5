@@ -56,6 +56,16 @@ Route::middleware([
         \App\Http\Controllers\ReconciliationController::class,
         'index',
     ])->name('remittances.index');
+    Route::post('/remittances/drafts', [\App\Http\Controllers\ReconciliationController::class, 'saveDraft'])->name('remittances.drafts.store');
+    Route::patch('/remittances/{remittance}/draft', [\App\Http\Controllers\ReconciliationController::class, 'updateDraft'])->name('remittances.drafts.update');
+    Route::delete('/remittances/{remittance}/draft', [\App\Http\Controllers\ReconciliationController::class, 'deleteDraft'])->name('remittances.drafts.destroy');
+    Route::post('/remittances/preview', [\App\Http\Controllers\ReconciliationController::class, 'preview'])->name('remittances.preview');
+    Route::post('/remittances/submit', [\App\Http\Controllers\ReconciliationController::class, 'submit'])->name('remittances.submit');
+    Route::get('/remittances/{remittance}', [\App\Http\Controllers\ReconciliationController::class, 'show'])->name('remittances.show');
+    Route::post('/remittances/{remittance}/begin-review', [\App\Http\Controllers\ReconciliationController::class, 'begin'])->name('remittances.begin');
+    Route::post('/remittances/{remittance}/verify', [\App\Http\Controllers\ReconciliationController::class, 'verify'])->name('remittances.verify');
+    Route::post('/discrepancies/{discrepancy}/action', [\App\Http\Controllers\ReconciliationController::class, 'discrepancy'])->name('remittances.discrepancies.action');
+    Route::post('/remittances/{remittance}/void-request', [\App\Http\Controllers\ReconciliationController::class, 'requestVoid'])->name('remittances.void.request');
 
 
 

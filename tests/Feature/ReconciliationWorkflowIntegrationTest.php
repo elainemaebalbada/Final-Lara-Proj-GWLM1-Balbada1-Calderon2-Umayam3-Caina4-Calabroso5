@@ -474,4 +474,77 @@ class ReconciliationWorkflowIntegrationTest extends TestCase
         $this->assertNull($row->fresh()->verified_cash);
         $this->assertDatabaseCount('reconciliation_discrepancies', 0);
     }
+
+    public function test_workspace_previews_submits_and_verifies_cash_remittance(): void
+    {
+        $this->bill();
+        $payment = $this->record($this->cash());
+        $input = ['collection_date'=>'2026-06-20','payment_ids'=>[$payment->id],'declared'=>$this->declared('50.00')];
+        $this->actingAs($this->collector)->get(route('remittances.index',['collection_date'=>'2026-06-20']))
+            ->assertOk()->assertSee($payment->number);
+        $preview = $this->post(route('remittances.preview'),$input)->assertOk()->assertViewIs('reconciliation.confirm');
+        $this->assertDatabaseCount('remittances',0);
+        $this->post(route('remittances.submit'),$input + ['fingerprint'=>$preview->viewData('plan')['fingerprint']])->assertRedirect();
+        $row = Remittance::query()->sole();
+        $this->assertSame(RemittanceStatus::SUBMITTED,$row->status);
+        $this->get(route('remittances.show',$row))->assertOk()->assertSee($payment->number);
+        $this->actingAs($this->treasurer)->get(route('remittances.index'))->assertOk()->assertSee($row->number);
+        $this->post(route('remittances.begin',$row))->assertRedirect();
+        $this->assertSame(RemittanceStatus::UNDER_REVIEW,$row->fresh()->status);
+        $this->post(route('remittances.verify',$row),['cash_count'=>'50.00'])->assertRedirect();
+        $this->assertSame(RemittanceStatus::RECONCILED,$row->fresh()->status);
+        $this->get(route('remittances.show',$row))->assertOk()->assertSee('RECONCILED');
+    }
+
+    public function test_workspace_draft_preview_rejects_stale_declaration(): void
+    {
+        $this->bill();
+        $payment = $this->record($this->cash());
+        $input = ['collection_date'=>'2026-06-20','declared'=>$this->declared('50.00')];
+        $this->actingAs($this->collector)->post(route('remittances.drafts.store'),$input)->assertRedirect();
+        $draft = Remittance::query()->sole();
+        $this->get(route('remittances.index',['draft_id'=>$draft->id]))->assertOk()->assertSee($draft->number);
+        $payload = $input + ['draft_id'=>$draft->id,'payment_ids'=>[$payment->id]];
+        $preview = $this->post(route('remittances.preview'),$payload)->assertOk();
+        $this->patch(route('remittances.drafts.update',$draft),['collection_date'=>'2026-06-20','declared'=>$this->declared('40.00')])->assertRedirect();
+        $this->post(route('remittances.submit'),$payload + ['fingerprint'=>$preview->viewData('plan')['fingerprint']])->assertSessionHasErrors('preview');
+        $this->assertSame(RemittanceStatus::DRAFT,$draft->fresh()->status);
+        $this->assertDatabaseCount('remittance_payments',0);
+    }
+
+    public function test_workspace_independently_confirms_noncash_evidence(): void
+    {
+        $this->bill();
+        $payment = $this->record($this->noncash());
+        $row = $this->submit([$payment->id],$this->declared('0.00','50.00'));
+        $this->actingAs($this->treasurer)->get(route('remittances.show',$row))->assertOk()->assertSee('Add Confirmed Transaction');
+        $this->post(route('remittances.verify',$row),['cash_count'=>'0.00','evidence'=>['ewallet'=>[$this->evidence()]]])->assertRedirect();
+        $this->assertSame(RemittanceStatus::RECONCILED,$row->fresh()->status);
+        $this->get(route('remittances.show',$row))->assertOk()->assertSee('PROVIDER_LEDGER')->assertSee($payment->external_reference);
+    }
+
+    public function test_workspace_blocks_other_collector_and_self_verification(): void
+    {
+        $row = $this->cashRemittance();
+        $other = User::factory()->collector()->create();
+        $this->actingAs($other)->get(route('remittances.show',$row))->assertForbidden();
+        $this->get(route('remittances.index',['tab'=>'history']))->assertOk()->assertDontSee($row->number);
+        $this->actingAs($this->collector)->post(route('remittances.verify',$row),['cash_count'=>'50.00'])->assertForbidden();
+        $payment = $this->record($this->cash(),$this->admin);
+        $adminRow = $this->submit([$payment->id],$this->declared('50.00'),'2026-06-20',$this->admin,'Documented collection override.');
+        $this->actingAs($this->admin)->post(route('remittances.verify',$adminRow),['cash_count'=>'50.00','override_reason'=>'Documented override.'])->assertForbidden();
+    }
+
+    public function test_workspace_explanation_and_resolution_preserve_verified_totals(): void
+    {
+        $row = $this->shortageRemittance();
+        $issue = $row->discrepancies()->sole();
+        $this->actingAs($this->collector)->post(route('remittances.discrepancies.action',$issue),['action'=>'explain','notes'=>'Count was short by ten pesos.'])->assertRedirect();
+        $this->get(route('remittances.show',$row))->assertOk()->assertSee('Count was short by ten pesos.');
+        $this->actingAs($this->treasurer)->post(route('remittances.discrepancies.action',$issue),['action'=>'review','notes'=>'Reviewed cash count and records.'])->assertRedirect();
+        $this->post(route('remittances.discrepancies.action',$issue),['action'=>'resolve','notes'=>'Documented shortage for investigation closure.','evidence_reference'=>'INCIDENT-2026-001'])->assertRedirect();
+        $this->assertSame(RemittanceStatus::RECONCILED,$row->fresh()->status);
+        $this->assertSame('40.00',$row->fresh()->verified_cash);
+        $this->get(route('remittances.show',$row))->assertOk()->assertSee('INCIDENT-2026-001');
+    }
 }
