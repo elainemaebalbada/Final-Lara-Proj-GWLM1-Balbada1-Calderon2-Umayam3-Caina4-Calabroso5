@@ -573,4 +573,261 @@ class BillingIssuanceIntegrationTest extends TestCase
         $this->expectException(LogicException::class);
         $bill->delete();
     }
+    private function finalPreview(MeterReading $final): array
+    {
+        $result = app(BillingService::class)->preview($this->treasurer, $final->billing_period->format('Y-m-d'),
+            $final->concessionaire->service_connection_id);
+        $this->assertCount(1, $result['eligible'], json_encode($result['excluded']));
+        $this->assertSame($final->id, $result['eligible'][0]['reading_id']);
+        return $result['eligible'][0];
+    }
+
+    private function changeConnectionStatus(MeterReading $regular, string $status, string $measurement): MeterReading
+    {
+        $connection = $regular->concessionaire->serviceConnection;
+        $this->actingAs($this->admin)->patch(route('service-connections.status', $connection), [
+            'status' => $status, 'reason' => 'Authorized final observation.', 'final_reading' => $measurement,
+        ])->assertSessionHasNoErrors();
+        return \App\Models\ConnectionStatusHistory::query()->where('service_connection_id', $connection->id)
+            ->orderByDesc('id')->firstOrFail()->finalReading;
+    }
+
+    public function test_disconnection_final_combines_unbilled_regular_reading_with_actual_final_consumption(): void
+    {
+        $regular = $this->makeReading();
+        $final = $this->changeConnectionStatus($regular, 'DISCONNECTED', '20.000');
+        $preview = $this->finalPreview($final);
+        $this->assertSame('FINAL', $preview['bill_type']);
+        $this->assertSame('20.000', $preview['consumption']);
+        $this->assertSame('350.00', $preview['total_amount']);
+        $bill = app(BillingService::class)->generate($this->treasurer, $final->id, $preview['fingerprint']);
+        $this->assertCount(2, $bill->readingLinks);
+        $this->assertSame('18.525', $bill->readingLinks->firstWhere('meter_reading_id', $regular->id)->included_consumption);
+        $this->assertSame('1.475', $bill->readingLinks->firstWhere('meter_reading_id', $final->id)->included_consumption);
+        $this->assertSame(ReadingStatus::BILLED, $regular->fresh()->status);
+        $this->assertSame(ReadingStatus::BILLED, $final->fresh()->status);
+        $this->assertSame('PARTIAL_SEGMENT', $bill->periods->sole()->coverage_type);
+        $this->assertSame('2026-06-15', $bill->periods->sole()->coverage_end->setTimezone('Asia/Manila')->toDateString());
+        $this->expectException(ValidationException::class);
+        app(BillingService::class)->generate($this->treasurer, $final->id, $preview['fingerprint']);
+    }
+
+    public function test_active_closure_final_is_billed_against_actual_measurement(): void
+    {
+        $regular = $this->makeReading();
+        $final = $this->changeConnectionStatus($regular, 'INACTIVE', '21.000');
+        $preview = $this->finalPreview($final);
+        $bill = app(BillingService::class)->generate($this->treasurer, $final->id, $preview['fingerprint']);
+        $this->assertSame('370.00', $bill->total_amount);
+        $this->assertSame('FINAL', $bill->bill_type);
+        $this->assertSame('INACTIVE', $regular->concessionaire->fresh()->status->value);
+    }
+
+    public function test_zero_consumption_closure_after_billed_disconnection_has_distinct_coverage(): void
+    {
+        $regular = $this->makeReading();
+        $final = $this->changeConnectionStatus($regular, 'DISCONNECTED', '20.000');
+        $bill = app(BillingService::class)->generate($this->treasurer, $final->id, $this->finalPreview($final)['fingerprint']);
+        $this->travel(1)->days();
+        $closure = $this->changeConnectionStatus($regular, 'INACTIVE', '20.000');
+        $preview = $this->finalPreview($closure);
+        $closedBill = app(BillingService::class)->generate($this->treasurer, $closure->id, $preview['fingerprint']);
+        $this->assertSame('0.00', $closedBill->total_amount);
+        $this->assertSame('0.000', $closedBill->consumption);
+        $this->assertSame($bill->periods->sole()->coverage_end->format('Y-m-d H:i:s'),
+            $closedBill->periods->sole()->coverage_start->format('Y-m-d H:i:s'));
+    }
+
+    public function test_final_after_previously_billed_month_charges_only_current_consumption(): void
+    {
+        $regular = $this->makeReading(installation: '2026-05-01', overrides: [
+            'billing_period' => '2026-05-01', 'reading_date' => '2026-05-10',
+        ]);
+        $this->issue($regular);
+        $final = $this->changeConnectionStatus($regular, 'DISCONNECTED', '20.000');
+        $preview = $this->finalPreview($final);
+        $this->assertSame('1.475', $preview['consumption']);
+        $this->assertSame('22.13', $preview['total_amount']);
+        $bill = app(BillingService::class)->generate($this->treasurer, $final->id, $preview['fingerprint']);
+        $this->assertCount(1, $bill->readingLinks);
+        $this->assertSame('2026-06-01', $bill->periods->sole()->coverage_start->setTimezone('Asia/Manila')->toDateString());
+    }
+
+    public function test_unlinked_final_observation_is_excluded(): void
+    {
+        $regular = $this->makeReading();
+        $final = $this->changeConnectionStatus($regular, 'DISCONNECTED', '20.000');
+        \App\Models\ConnectionStatusHistory::query()->where('final_reading_id', $final->id)->update(['final_reading_id' => null]);
+        $result = app(BillingService::class)->preview($this->treasurer, '2026-06-01');
+        $this->assertSame([], $result['eligible']);
+        $this->assertDatabaseCount('bills', 0);
+    }
+
+    public function test_final_does_not_overlap_previously_issued_full_month(): void
+    {
+        $regular = $this->makeReading();
+        $this->issue($regular);
+        $final = $this->changeConnectionStatus($regular, 'DISCONNECTED', '20.000');
+        $result = app(BillingService::class)->preview($this->treasurer, '2026-06-01');
+        $this->assertSame([], $result['eligible']);
+        $this->assertSame(ReadingStatus::SUBMITTED, $final->fresh()->status);
+        $this->assertDatabaseCount('bills', 1);
+    }
+
+    public function test_ownership_final_real_bill_and_payment_allow_transfer_completion(): void
+    {
+        $regular = $this->makeReading();
+        $meter = $regular->concessionaire;
+        $connection = $meter->serviceConnection;
+        $transfers = app(\App\Services\OwnershipTransferService::class);
+        $pending = $transfers->prepare($meter, $this->admin, [
+            'first_name' => 'New', 'last_name' => 'Customer', 'final_reading' => '20.000',
+            'reason' => 'Authorized ownership transfer.',
+        ]);
+        $final = $pending->finalReading;
+        $preview = $this->finalPreview($final);
+        $bill = app(BillingService::class)->generate($this->treasurer, $final->id, $preview['fingerprint']);
+        $this->assertSame('OWNERSHIP_SEGMENT', $bill->bill_type);
+        $this->assertSame('Sample Customer', $bill->owner_snapshot['full_name']);
+        $this->assertSame('350.00', $bill->total_amount);
+
+        try {
+            $transfers->complete($pending, $this->admin, '20.000');
+            $this->fail('Unpaid old owner bill must block transfer.');
+        } catch (ValidationException) {
+            $this->assertSame(1, $connection->fresh()->current_ownership_version);
+        }
+
+        $collector = User::factory()->collector()->create();
+        $payments = app(\App\Services\Billing\PaymentService::class);
+        $data = ['method' => 'CASH', 'amount' => '350.00', 'cash_tender' => '350.00'];
+        $paymentPreview = $payments->preview($collector, $connection->id, 1, $data);
+        $payment = $payments->record($collector, $connection->id, 1, $data, $paymentPreview['fingerprint']);
+        $this->assertNotNull($payment->id);
+        $this->assertSame('0.00', app(\App\Services\Billing\BillBalanceService::class)->calculate($bill)['outstanding_balance']);
+        $completed = $transfers->complete($pending, $this->admin, '20.000');
+        $this->assertSame('COMPLETED', $completed->status);
+        $this->assertSame(2, $connection->fresh()->current_ownership_version);
+        $this->assertSame('New Customer', $meter->fresh()->full_name);
+        $this->assertSame('Sample Customer', $bill->fresh()->owner_snapshot['full_name']);
+    }
+
+    public function test_final_bill_failure_rolls_back_all_linked_observations(): void
+    {
+        $regular = $this->makeReading();
+        $final = $this->changeConnectionStatus($regular, 'DISCONNECTED', '20.000');
+        $preview = $this->finalPreview($final);
+        $this->mock(AuditService::class, fn ($mock) => $mock->shouldReceive('record')->once()->andThrow(new RuntimeException('Final audit failure')));
+        try {
+            app(BillingService::class)->generate($this->treasurer, $final->id, $preview['fingerprint']);
+            $this->fail('Issuance must roll back when audit fails.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Final audit failure', $exception->getMessage());
+        }
+        $this->assertDatabaseCount('bills', 0);
+        $this->assertDatabaseCount('bill_meter_readings', 0);
+        $this->assertSame(ReadingStatus::SUBMITTED, $regular->fresh()->status);
+        $this->assertSame(ReadingStatus::SUBMITTED, $final->fresh()->status);
+    }
+
+
+    private function submitLifecycleRegular(string $meter, string $date, string $measurement): MeterReading
+    {
+        $reader = User::factory()->meterReader()->create();
+        $service = app(MeterReadingService::class);
+        $draft = $service->createDraft([
+            'meter_number' => $meter, 'billing_period' => substr($date, 0, 7).'-01',
+            'reading_date' => $date, 'current_reading' => $measurement,
+        ], $reader);
+        return $service->submit($draft, $reader);
+    }
+
+    public function test_replacement_bills_both_meters_with_single_monthly_tier_allowance(): void
+    {
+        $regular = $this->makeReading(overrides: ['current_reading' => '10.000', 'consumption' => '10.000']);
+        $replacement = app(\App\Services\MeterReplacementService::class)->replace([
+            'old_meter_number' => $regular->meter_number, 'new_meter_number' => '00012346',
+            'replacement_date' => '2026-06-12', 'old_final_reading' => '12.000',
+            'new_initial_reading' => '100.000', 'reason' => 'Authorized replacement.',
+        ], $this->admin);
+        $new = $this->submitLifecycleRegular('00012346', '2026-06-15', '108.000');
+        $this->assertSame('8.000', $new->consumption);
+        $preview = $this->finalPreview($new);
+        $bill = app(BillingService::class)->generate($this->treasurer, $new->id, $preview['fingerprint']);
+        $this->assertSame('20.000', $bill->consumption);
+        $this->assertSame('350.00', $bill->total_amount);
+        $this->assertCount(3, $bill->readingLinks);
+        $this->assertSame(ReadingStatus::BILLED, $regular->fresh()->status);
+        $this->assertSame(ReadingStatus::BILLED, $replacement->finalReading->fresh()->status);
+        $this->assertSame(ReadingStatus::SUBMITTED, $replacement->baselineReading->fresh()->status);
+        $this->assertSame('0.000', $bill->tariff_snapshot['previously_consumed']);
+    }
+
+    public function test_reconnection_same_month_uses_remaining_progressive_tiers(): void
+    {
+        $regular = $this->makeReading(overrides: ['current_reading' => '10.000', 'consumption' => '10.000']);
+        $final = $this->changeConnectionStatus($regular, 'DISCONNECTED', '12.000');
+        $preview = $this->finalPreview($final);
+        $oldBill = app(BillingService::class)->generate($this->treasurer, $final->id, $preview['fingerprint']);
+        $this->assertSame('190.00', $oldBill->total_amount);
+        $this->travelTo(CarbonImmutable::parse('2026-06-16 10:00:00', 'Asia/Manila'));
+        $baseline = app(MeterReadingService::class)->reconnect([
+            'meter_number' => $regular->meter_number, 'reading_date' => '2026-06-16', 'current_reading' => '12.000',
+        ], $this->admin, 'Authorized reconnection.');
+        $this->travelTo(CarbonImmutable::parse('2026-06-20 10:00:00', 'Asia/Manila'));
+        $new = $this->submitLifecycleRegular($regular->meter_number, '2026-06-20', '20.000');
+        $this->assertSame($baseline->id, (int) $new->previous_reading_id);
+        $this->assertSame($baseline->id, (int) $new->regular_segment_id);
+        $this->assertSame('8.000', $new->consumption);
+        $preview = $this->finalPreview($new);
+        $bill = app(BillingService::class)->generate($this->treasurer, $new->id, $preview['fingerprint']);
+        $this->assertSame('160.00', $bill->total_amount);
+        $this->assertSame('12.000', $bill->tariff_snapshot['previously_consumed']);
+        $this->assertSame([$oldBill->id], $bill->tariff_snapshot['preceding_bill_ids']);
+        $this->assertSame('2026-06-16', $bill->periods->first()->coverage_start->setTimezone('Asia/Manila')->toDateString());
+        $this->assertSame('190.00', $oldBill->fresh()->total_amount);
+
+        // A second regular observation within the same active segment remains forbidden.
+        $reader = User::factory()->meterReader()->create();
+        $this->expectException(ValidationException::class);
+        $this->expectExceptionMessage('A regular reading already exists for this meter and billing period.');
+        app(MeterReadingService::class)->createDraft([
+            'meter_number' => $regular->meter_number, 'billing_period' => '2026-06-01',
+            'reading_date' => '2026-06-20', 'current_reading' => '21.000',
+        ], $reader);
+    }
+
+    public function test_new_owner_same_month_uses_old_owner_tier_consumption_without_double_charging(): void
+    {
+        $regular = $this->makeReading(overrides: ['current_reading' => '10.000', 'consumption' => '10.000']);
+        $meter = $regular->concessionaire;
+        $connection = $meter->serviceConnection;
+        $transfers = app(\App\Services\OwnershipTransferService::class);
+        $pending = $transfers->prepare($meter, $this->admin, [
+            'first_name' => 'New', 'last_name' => 'Customer', 'final_reading' => '12.000',
+            'reason' => 'Authorized ownership transfer.',
+        ]);
+        $final = $pending->finalReading;
+        $preview = $this->finalPreview($final);
+        $oldBill = app(BillingService::class)->generate($this->treasurer, $final->id, $preview['fingerprint']);
+        $this->assertSame('190.00', $oldBill->total_amount);
+        $collector = User::factory()->collector()->create();
+        $payments = app(\App\Services\Billing\PaymentService::class);
+        $data = ['method' => 'CASH', 'amount' => '190.00', 'cash_tender' => '190.00'];
+        $paymentPreview = $payments->preview($collector, $connection->id, 1, $data);
+        $payments->record($collector, $connection->id, 1, $data, $paymentPreview['fingerprint']);
+        $transfers->complete($pending, $this->admin, '12.000');
+        $this->travelTo(CarbonImmutable::parse('2026-06-20 10:00:00', 'Asia/Manila'));
+        $new = $this->submitLifecycleRegular($meter->meter_number, '2026-06-20', '20.000');
+        $this->assertSame($final->id, (int) $new->previous_reading_id);
+        $this->assertSame('8.000', $new->consumption);
+        $preview = $this->finalPreview($new);
+        $bill = app(BillingService::class)->generate($this->treasurer, $new->id, $preview['fingerprint']);
+        $this->assertSame('160.00', $bill->total_amount);
+        $this->assertSame(2, $bill->ownership_version);
+        $this->assertSame('New Customer', $bill->owner_snapshot['full_name']);
+        $this->assertSame('Sample Customer', $oldBill->fresh()->owner_snapshot['full_name']);
+        $this->assertSame('12.000', $bill->tariff_snapshot['previously_consumed']);
+        $this->assertSame([$oldBill->id], $bill->tariff_snapshot['preceding_bill_ids']);
+    }
 }

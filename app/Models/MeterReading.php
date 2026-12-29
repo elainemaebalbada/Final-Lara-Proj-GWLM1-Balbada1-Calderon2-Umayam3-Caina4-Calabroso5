@@ -19,6 +19,7 @@ class MeterReading extends Model
         'meter_number',
         'billing_period',
         'reading_type',
+        'regular_segment_id',
         'previous_reading_id',
         'previous_reading',
         'current_reading',

@@ -9,6 +9,7 @@ use App\Enums\ReadingType;
 use App\Models\Concessionaire;
 use App\Models\ConnectionStatusHistory;
 use App\Models\MeterReading;
+use App\Models\OwnershipHistory;
 use App\Models\ServiceConnection;
 use App\Models\User;
 use App\Support\BillingPeriod;
@@ -186,10 +187,34 @@ class MeterReadingService
                 ]);
             }
 
-            // Prevent duplicate effective regular readings.
+            // A linked lifecycle event starts a distinct observation segment.
+            // The old regular reading stays immutable; a new segment must not
+            // bypass the duplicate guard by supplying its own identifier.
+            $reconnection = ConnectionStatusHistory::query()
+                ->where('service_connection_id', $connection->id)->where('meter_number', $meterNumber)
+                ->where('new_status', ConnectionStatus::ACTIVE->value)
+                ->whereNotNull('baseline_reading_id')->orderByDesc('id')->first();
+            $transfer = OwnershipHistory::query()
+                ->where('service_connection_id', $connection->id)->where('meter_number', $meterNumber)
+                ->where('status', OwnershipHistory::COMPLETED)
+                ->where('new_ownership_version', $connection->current_ownership_version)->first();
+            $anchorIds = array_filter([$reconnection?->baseline_reading_id, $transfer?->final_reading_id]);
+            $anchor = MeterReading::query()->whereIn('id', $anchorIds)
+                ->where('meter_number', $meterNumber)->where('is_abnormal', false)
+                ->whereIn('status', [ReadingStatus::SUBMITTED->value, ReadingStatus::BILLED->value])
+                ->orderByDesc('reading_date')->orderByDesc('id')->first();
+            $segmentId = $anchor?->id ?? 0;
+            if ($anchor && ($readingDate->toDateString() <= $anchor->reading_date->toDateString()
+                || $billingPeriod->toDateString() < $anchor->reading_date->format('Y-m-01')
+                || ($transfer && $readingDate->toDateString() <= $transfer->effective_date->toDateString()))) {
+                throw ValidationException::withMessages(['reading_date' => 'The regular observation must follow the authorized lifecycle transition.']);
+            }
+
+            // Prevent duplicate effective regular readings within this segment.
             $duplicate = MeterReading::query()
                 ->where('meter_number', $meterNumber)
-                ->where('billing_period', $billingPeriod->toDateString())
+                ->whereDate('billing_period', $billingPeriod->toDateString())
+                ->where('regular_segment_id', $segmentId)
                 ->where('reading_type', ReadingType::REGULAR->value)
                 ->where('status', '!=', ReadingStatus::VOIDED->value)
                 ->exists();
@@ -204,7 +229,7 @@ class MeterReadingService
             $laterReadingExists = MeterReading::query()
                 ->where('meter_number', $meterNumber)
                 ->where('reading_type', ReadingType::REGULAR->value)
-                ->where('billing_period', '>', $billingPeriod->toDateString())
+                ->whereDate('billing_period', '>', $billingPeriod->toDateString())
                 ->where('status', '!=', ReadingStatus::VOIDED->value)
                 ->exists();
 
@@ -218,7 +243,7 @@ class MeterReadingService
             $unresolvedReadingExists = MeterReading::query()
                 ->where('meter_number', $meterNumber)
                 ->where('reading_type', ReadingType::REGULAR->value)
-                ->where('billing_period', '<', $billingPeriod->toDateString())
+                ->whereDate('billing_period', '<', $billingPeriod->toDateString())
                 ->whereIn('status', [
                     ReadingStatus::DRAFT->value,
                     ReadingStatus::FLAGGED->value,
@@ -243,8 +268,8 @@ class MeterReadingService
                     ReadingStatus::SUBMITTED->value,
                     ReadingStatus::BILLED->value,
                 ])
-                ->where('reading_date', '<', $readingDate->toDateString())
-                ->where(function ($query) use ($billingPeriod) {
+                ->whereDate('reading_date', '<', $readingDate->toDateString())
+                ->where(function ($query) use ($billingPeriod, $anchor) {
                     $query->whereIn('reading_type', [
                         ReadingType::INITIAL->value,
                         ReadingType::RECONNECTION->value,
@@ -252,8 +277,11 @@ class MeterReadingService
                     ->orWhere(function ($regular) use ($billingPeriod) {
                         $regular
                             ->where('reading_type', ReadingType::REGULAR->value)
-                            ->where('billing_period', '<', $billingPeriod->toDateString());
+                            ->whereDate('billing_period', '<', $billingPeriod->toDateString());
                     });
+                    if ($anchor) {
+                        $query->orWhere('id', $anchor->id);
+                    }
                 })
                 ->where('is_abnormal', false)
                 ->orderByDesc('reading_date')
@@ -303,7 +331,7 @@ class MeterReadingService
             $history = MeterReading::query()
                 ->where('meter_number', $meterNumber)
                 ->where('reading_type', ReadingType::REGULAR->value)
-                ->where('billing_period', '<', $billingPeriod->toDateString())
+                ->whereDate('billing_period', '<', $billingPeriod->toDateString())
                 ->whereIn('status', [
                     ReadingStatus::SUBMITTED->value,
                     ReadingStatus::BILLED->value,
@@ -339,6 +367,7 @@ class MeterReadingService
                 'meter_number' => $meterNumber,
                 'billing_period' => $billingPeriod->toDateString(),
                 'reading_type' => ReadingType::REGULAR,
+                'regular_segment_id' => $segmentId,
                 'previous_reading_id' => $previousReadingId,
                 'previous_reading' => $this->fromMilli($previousValue),
                 'current_reading' => $this->fromMilli($currentReading),
