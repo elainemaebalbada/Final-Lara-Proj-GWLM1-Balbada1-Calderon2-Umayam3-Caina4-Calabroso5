@@ -78,6 +78,7 @@ class ClassificationHistoryService
         return DB::transaction(function () use ($validated): ClassificationHistory {
             $meter = Concessionaire::query()->findOrFail($validated['meter_number']);
             ServiceConnection::query()->lockForUpdate()->findOrFail($meter->service_connection_id);
+            OwnershipTransferService::assertNoPending($meter->service_connection_id);
 
             return ClassificationHistory::create($validated);
         });

@@ -1016,6 +1016,7 @@ class MeterReadingService
             ->lockForUpdate()
             ->findOrFail($identity->service_connection_id);
         $meter = Concessionaire::query()->lockForUpdate()->findOrFail($meterNumber);
+        OwnershipTransferService::assertNoPending($connection->id);
 
         if ((int) $meter->service_connection_id !== (int) $connection->id) {
             throw ValidationException::withMessages([

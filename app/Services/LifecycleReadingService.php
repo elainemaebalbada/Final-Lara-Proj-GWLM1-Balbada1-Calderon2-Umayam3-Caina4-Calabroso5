@@ -46,6 +46,7 @@ final class LifecycleReadingService
         }
 
         $connection = ServiceConnection::query()->lockForUpdate()->findOrFail($meter->service_connection_id);
+        OwnershipTransferService::assertNoPending($connection->id);
         $meter = Concessionaire::query()->lockForUpdate()->findOrFail($meter->meter_number);
         $closingDisconnected = $type === ReadingType::CLOSURE_FINAL
             && $meter->status === MeterStatus::DISCONNECTED
