@@ -11,9 +11,9 @@ final class OperationalReportController extends Controller
 {
     public function __construct(private readonly OperationalReportService $reports) {}
 
-    private function data(Request $request): array
+    private function data(Request $request, bool $presentAudit = false): array
     {
-        $data = $this->reports->report($request->user(), $request->query());
+        $data = $this->reports->report($request->user(), $request->query(), $presentAudit);
         $query = ['tab' => $data['tab'], 'filters' => $data['filters']];
         if ($data['dateReport']) {
             $query += ['from' => $data['from'], 'through' => $data['through']];
@@ -23,13 +23,13 @@ final class OperationalReportController extends Controller
 
     public function index(Request $request): Response
     {
-        return response()->view('reports.operational.index', $this->data($request))
+        return response()->view('reports.operational.index', $this->data($request, true))
             ->header('Cache-Control', 'private, no-store');
     }
 
     public function printable(Request $request): Response
     {
-        return response()->view('reports.operational.print', $this->data($request))
+        return response()->view('reports.operational.print', $this->data($request, true))
             ->header('Cache-Control', 'private, no-store');
     }
 

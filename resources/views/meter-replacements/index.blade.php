@@ -173,11 +173,11 @@
                                 Replacement Date
                             </th>
 
-                            <th scope="col" class="px-4 py-3 text-right whitespace-nowrap">
+                            <th scope="col" class="px-4 py-3 text-left whitespace-nowrap">
                                 Old Final Reading
                             </th>
 
-                            <th scope="col" class="px-4 py-3 text-right whitespace-nowrap">
+                            <th scope="col" class="px-4 py-3 text-left whitespace-nowrap">
                                 New Initial Reading
                             </th>
 
@@ -185,7 +185,7 @@
                                 Recorded By
                             </th>
 
-                            <th scope="col" class="px-4 py-3 text-right whitespace-nowrap">
+                            <th scope="col" class="px-4 py-3 text-left whitespace-nowrap">
                                 Action
                             </th>
 
@@ -217,14 +217,14 @@
                                 </td>
 
                                 {{-- Old Final Reading --}}
-                                <td class="px-4 py-3 text-right text-slate-700
+                                <td class="px-4 py-3 text-left text-slate-700
                                            tabular-nums whitespace-nowrap">
                                     {{ number_format((float) $replacement->old_final_reading, 3) }}
                                     m&sup3;
                                 </td>
 
                                 {{-- New Initial Reading --}}
-                                <td class="px-4 py-3 text-right text-slate-700
+                                <td class="px-4 py-3 text-left text-slate-700
                                            tabular-nums whitespace-nowrap">
                                     {{ number_format((float) $replacement->new_initial_reading, 3) }}
                                     m&sup3;
@@ -236,7 +236,7 @@
                                 </td>
 
                                 {{-- Action --}}
-                                <td class="px-4 py-3 text-right whitespace-nowrap">
+                                <td class="px-4 py-3 text-left whitespace-nowrap">
 
                                     <a
                                         href="{{ route('meter-replacements.show', $replacement) }}"

@@ -192,7 +192,7 @@
 
                             <th
                                 scope="col"
-                                class="whitespace-nowrap px-4 py-3 text-right"
+                                class="whitespace-nowrap px-4 py-3 text-left"
                             >
                                 Action
                             </th>
@@ -242,7 +242,7 @@
                                     />
                                 </td>
 
-                                <td class="whitespace-nowrap px-4 py-3 text-right">
+                                <td class="whitespace-nowrap px-4 py-3 text-left">
                                     <a
                                         href="{{ route('concessionaires.show', $concessionaire->meter_number) }}"
                                         class="text-xs font-semibold text-aquora-700

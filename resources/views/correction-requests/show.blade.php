@@ -52,24 +52,7 @@
                 </p>
             </div>
 
-            <a href="{{ route('correction-requests.index') }}"
-               class="aq-button-secondary inline-flex items-center justify-center gap-2 min-h-[42px]">
-                <svg
-                    class="h-4 w-4"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    aria-hidden="true"
-                >
-                    <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        d="m15 18-6-6 6-6"
-                    />
-                </svg>
-                Back to Correction Requests
-            </a>
+            <x-detail-back :href="route('correction-requests.index')">Back to Correction Requests</x-detail-back>
         </div>
 
         {{-- Request overview --}}

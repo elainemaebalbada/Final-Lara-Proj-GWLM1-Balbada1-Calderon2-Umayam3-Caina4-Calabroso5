@@ -127,7 +127,7 @@
                                     <th role="columnheader" scope="col" class="px-4 py-3">Action</th>
                                     <th role="columnheader" scope="col" class="px-4 py-3">Affected Record</th>
                                     <th role="columnheader" scope="col" class="px-4 py-3">Description</th>
-                                    <th role="columnheader" scope="col" class="px-4 py-3 text-right">Details</th>
+                                    <th role="columnheader" scope="col" class="px-4 py-3 text-left">Details</th>
                                 </tr>
                             </thead>
 
@@ -170,7 +170,7 @@
                                             {{ $activity->description }}
                                         </td>
 
-                                        <td role="cell" class="aq-record-action px-4 py-3 text-right">
+                                        <td role="cell" class="aq-record-action px-4 py-3 text-left">
                                             <a href="{{ route('activity-logs.show', $activity) }}"
                                                class="whitespace-nowrap text-xs font-semibold text-aquora-800 hover:text-aquora-900 hover:underline">
                                                 View details

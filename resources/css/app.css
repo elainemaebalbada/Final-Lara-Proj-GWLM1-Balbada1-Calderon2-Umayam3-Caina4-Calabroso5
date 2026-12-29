@@ -1024,3 +1024,112 @@ table.aq-workspace-table > thead > tr > th.text-center {
 }
 
 /* AQUORA GRIDLESS TABLES END */
+
+/* AQUORA TABLE TYPOGRAPHY STANDARDIZATION
+   Use the compact Audit Logs table as the shared reference. */
+@media screen {
+    #main-content table:is(
+        .aq-table,
+        .aq-workspace-table,
+        .aq-record-table,
+        .aq-comparison
+    ) {
+        font-family: inherit;
+        font-size: 12px;
+        line-height: 1.5;
+    }
+
+    #main-content table:is(
+        .aq-table,
+        .aq-workspace-table,
+        .aq-record-table,
+        .aq-comparison
+    ) > thead > tr > th {
+        padding: 12px 16px;
+        font-family: inherit;
+        font-size: 11px;
+        line-height: 16px;
+        font-weight: 600;
+        letter-spacing: 0.025em;
+    }
+
+    #main-content table:is(
+        .aq-table,
+        .aq-workspace-table,
+        .aq-record-table,
+        .aq-comparison
+    ) > tbody > tr > :is(th, td) {
+        padding: 12px 16px;
+        font-family: inherit;
+        font-size: 12px;
+        line-height: 1.5;
+        vertical-align: middle;
+    }
+
+    /* Normalize larger Tailwind text utilities inside table cells while
+       retaining deliberately smaller 11px secondary labels. */
+    #main-content table:is(
+        .aq-table,
+        .aq-workspace-table,
+        .aq-record-table,
+        .aq-comparison
+    ) > tbody > tr > :is(th, td) :is(
+        .text-sm,
+        .text-base
+    ) {
+        font-size: 12px;
+        line-height: 1.5;
+    }
+}
+
+
+/* AQUORA DETAIL PAGE REFINEMENT
+   Screen-only: preserve printed documents and the compact tables above. */
+@media screen {
+    #main-content .aq-detail-page {
+        font-size: 13px;
+        line-height: 1.5;
+    }
+
+    #main-content .aq-detail-page :is(h2, h3, h4):not(.aq-page-title) {
+        font-size: 15px;
+        line-height: 1.4;
+    }
+
+    #main-content .aq-detail-page .aq-page-description {
+        font-size: 13px;
+        line-height: 1.5;
+    }
+
+    #main-content .aq-detail-page p.text-sm:is(.text-slate-500, .text-gray-500) {
+        font-size: 12px;
+        line-height: 1.5;
+    }
+
+    #main-content .aq-detail-page p:is(.font-medium, .font-semibold):not(.text-xs, .text-sm, .text-red-800, .text-amber-700) {
+        font-size: 13px;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+    }
+
+    #main-content :is(.aq-detail-back, .aq-detail-action) {
+        min-height: 36px;
+        padding: 7px 12px;
+        font-size: 12px;
+        line-height: 20px;
+        white-space: normal;
+        text-align: center;
+    }
+}
+
+/* AQUORA COMPACT TABLE STATUS BADGES
+   Keep status pills slightly smaller than the 12px table body.
+   Scope to screen table cells; preserve role badges, detail headings and print. */
+@media screen {
+    #main-content table :is(td, th) .aq-status-badge {
+        font-size: 11px;
+        line-height: 16px;
+        padding: 2px 8px;
+        font-weight: 500;
+    }
+}

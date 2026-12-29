@@ -158,7 +158,7 @@ class OperationalReportIntegrationTest extends TestCase
         $this->issue($other,'TAMPERING');
         $this->actingAs($reader)->get(route('dashboard'))->assertOk()
             ->assertViewHas('statistics', fn ($statistics) => array_column($statistics,'value') === [1,1,0,1])
-            ->assertViewHas('operationalChart', fn ($chart) => array_sum($chart['values']) === 1)
-            ->assertSee('operational-distribution-chart')->assertDontSee('Monthly Billing');
+            ->assertViewHas('recentReadings', fn ($readings) => $readings->count() === 1 && $readings->every(fn ($reading) => $reading->recorded_by === $reader->id))
+            ->assertSee('Recent Meter Readings')->assertSee('47.123')->assertDontSee('91.456')->assertDontSee('Monthly Billing');
     }
 }

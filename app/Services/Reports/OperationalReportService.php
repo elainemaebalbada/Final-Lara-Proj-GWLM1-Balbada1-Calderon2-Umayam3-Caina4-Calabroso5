@@ -13,6 +13,7 @@ use App\Models\MeterReading;
 use App\Models\ServiceConnection;
 use App\Models\User;
 use App\Support\ManilaDay;
+use App\Support\OperationalAuditPresentation;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -39,7 +40,7 @@ final class OperationalReportService
         };
     }
 
-    public function report(User $actor, array $input): array
+    public function report(User $actor, array $input, bool $presentAudit = false): array
     {
         $tabs = $this->tabs($actor);
         $tab = $input['tab'] ?? array_key_first($tabs);
@@ -88,7 +89,7 @@ final class OperationalReportService
             'connections' => $this->connections($filters),
             'readings' => $this->readings($actor, $from, $through, $filters),
             'issues' => $this->issues($actor, $from, $through, $filters),
-            'audit' => $this->audit($from, $through, $filters),
+            'audit' => $this->audit($from, $through, $filters, $presentAudit),
         };
 
         return $result + compact('tabs', 'tab', 'own', 'dateReport', 'statuses', 'fields', 'filters', 'from', 'through');
@@ -188,7 +189,7 @@ final class OperationalReportService
         return ['columns' => ['meter_number'=>'Meter number','date'=>'Reported date','type'=>'Issue type','status'=>'Current status','actor'=>'Reported by (ID)','resolved'=>'Resolved (Manila)'], 'rows' => $rows];
     }
 
-    private function audit(string $from, string $through, array $f): array
+    private function audit(string $from, string $through, array $f, bool $presentAudit): array
     {
         $query = ActivityLog::query()
             ->where('created_at', '>=', ManilaDay::startUtc($from))
@@ -198,7 +199,11 @@ final class OperationalReportService
                 $query->where($field === 'actor_id' ? 'user_id' : $field, $f[$field]);
             }
         }
-        $rows = $query->orderBy('created_at')->orderBy('id')->get()->map(fn ($log) => [
+        if ($presentAudit) {
+            $query->with('user:id,name,first_name,middle_name,last_name,employee_number');
+        }
+        $logs = $query->orderBy('created_at')->orderBy('id')->get();
+        $rows = $logs->map(fn ($log) => [
             'date' => $log->created_at->setTimezone('Asia/Manila')->format('Y-m-d H:i:s'),
             'actor' => $log->user_id,
             'role' => $log->actor_role,
@@ -207,6 +212,11 @@ final class OperationalReportService
             'entity_type' => $log->entity_type,
             'entity_key' => $log->entity_key,
         ])->all();
-        return ['columns' => ['date'=>'Date (Manila)','actor'=>'Employee ID','role'=>'Actor role','designation'=>'Actor designation','action'=>'Action','entity_type'=>'Entity','entity_key'=>'Record key'], 'rows' => $rows];
+        $result = ['columns' => ['date'=>'Date (Manila)','actor'=>'Employee ID','role'=>'Actor role','designation'=>'Actor designation','action'=>'Action','entity_type'=>'Entity','entity_key'=>'Record key'], 'rows' => $rows];
+        if ($presentAudit) {
+            $result['auditViewRows'] = $logs->map(fn ($log) => OperationalAuditPresentation::row($log))->all();
+            $result['auditOptions'] = OperationalAuditPresentation::filterOptions($f);
+        }
+        return $result;
     }
 }

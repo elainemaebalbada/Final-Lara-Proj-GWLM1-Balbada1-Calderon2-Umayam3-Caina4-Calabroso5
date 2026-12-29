@@ -1,18 +1,13 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex justify-between items-center">
-            <h2 class="font-semibold text-xl text-gray-800">
-                Meter Reading Details
-            </h2>
-
-            <a href="{{ route('meter-readings.index') }}"
-               class="px-4 py-2 bg-gray-200 rounded-lg hover:bg-gray-300">
-                Back to Readings
-            </a>
-        </div>
+        <x-page-heading title="Meter Reading Details">
+            <x-slot name="actions">
+                <x-detail-back :href="route('meter-readings.index')">Back to Readings</x-detail-back>
+            </x-slot>
+        </x-page-heading>
     </x-slot>
 
-    <div class="py-8">
+    <div class="aq-detail-page py-2">
         <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
 
             @if(session('success'))
@@ -29,7 +24,7 @@
                 </div>
             @endif
 
-            <div class="bg-white shadow-sm rounded-lg p-6 space-y-6">
+            <div class="bg-white shadow-sm rounded-lg p-4 space-y-4">
 
                 <div class="flex justify-between items-center">
                     <div>
@@ -42,23 +37,12 @@
                         </p>
                     </div>
 
-                    <span class="px-4 py-2 rounded-full text-sm font-semibold
-                        {{ $reading->status->value === 'FLAGGED'
-                            ? 'bg-red-100 text-red-700'
-                            : ($reading->status->value === 'SUBMITTED'
-                                ? 'bg-blue-100 text-blue-700'
-                                : ($reading->status->value === 'BILLED'
-                                    ? 'bg-green-100 text-green-700'
-                                    : 'bg-gray-100 text-gray-700')) }}">
-
-                        {{ $reading->status->label() }}
-
-                    </span>
+                    <x-status-badge :status="$reading->status" :label="$reading->status->label()" />
                 </div>
 
                 <hr>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
 
                     <div>
                         <p class="text-sm text-gray-500">Meter Number</p>

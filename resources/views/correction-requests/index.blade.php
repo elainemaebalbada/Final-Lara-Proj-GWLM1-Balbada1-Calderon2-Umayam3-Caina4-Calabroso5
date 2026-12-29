@@ -153,7 +153,7 @@
                                     <th role="columnheader" scope="col" class="whitespace-nowrap px-4 py-3">Correction Type</th>
                                     <th role="columnheader" scope="col" class="whitespace-nowrap px-4 py-3">Affected Record</th>
                                     <th role="columnheader" scope="col" class="whitespace-nowrap px-4 py-3">Status</th>
-                                    <th role="columnheader" scope="col" class="whitespace-nowrap px-4 py-3 text-right">Details</th>
+                                    <th role="columnheader" scope="col" class="whitespace-nowrap px-4 py-3 text-left">Details</th>
                                 </tr>
                             </thead>
 
@@ -192,7 +192,7 @@
                                             <x-status-badge :status="$correction->status" :label="$correction->status->label()" />
                                         </td>
 
-                                        <td role="cell" class="aq-record-action whitespace-nowrap px-4 py-3 text-right">
+                                        <td role="cell" class="aq-record-action whitespace-nowrap px-4 py-3 text-left">
                                             <a href="{{ route('correction-requests.show', $correction) }}"
                                                class="text-xs font-semibold text-aquora-800 hover:text-aquora-900 hover:underline">
                                                 View details

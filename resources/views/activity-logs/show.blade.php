@@ -161,27 +161,7 @@
                 </p>
             </div>
 
-            <a
-                href="{{ route('activity-logs.index') }}"
-                class="aq-button-secondary inline-flex min-h-[36px] items-center gap-2"
-            >
-                <svg
-                    class="h-4 w-4"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    aria-hidden="true"
-                >
-                    <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        d="m15 18-6-6 6-6"
-                    />
-                </svg>
-
-                Back to Audit Logs
-            </a>
+            <x-detail-back :href="route('activity-logs.index')">Back to Audit Logs</x-detail-back>
         </div>
 
         {{-- Activity Summary --}}

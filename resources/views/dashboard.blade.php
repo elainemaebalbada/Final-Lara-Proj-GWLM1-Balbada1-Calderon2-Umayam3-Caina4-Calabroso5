@@ -70,11 +70,20 @@
                 class="min-w-0 w-full"
                 :title="$employee->isAdmin()
                     ? 'Active Employee Distribution'
-                    : $operationalChart['title']"
+                    : ($employee->isMeterReader() ? 'Recent Meter Readings' : $operationalChart['title'])"
                 :description="$employee->isAdmin()
                     ? 'Active accounts by employee designation'
-                    : $operationalChart['description']"
+                    : ($employee->isMeterReader() ? 'Your latest five recorded readings this month' : $operationalChart['description'])"
             >
+                @if ($employee->isMeterReader())
+                    <x-slot name="headerActions">
+                        <a href="{{ route('meter-readings.index') }}"
+                           class="text-xs font-medium text-aquora-800 no-underline hover:text-aquora-600">
+                            View all readings →
+                        </a>
+                    </x-slot>
+                @endif
+
                 @if ($employeeDistribution !== null)
                     @if (array_sum($employeeDistribution['values']) > 0)
                         <div class="aq-distribution-layout">
@@ -153,6 +162,186 @@
                             description="Employee statistics will appear when active accounts are available."
                         />
                     @endif
+                @elseif ($employee->isTreasurer())
+                    @php
+                        $agingValues = array_map('floatval', $operationalChart['values']);
+                        $agingMax = max(0.01, ...$agingValues);
+                        $agingLabels = [
+                            'Current' => 'Current',
+                            '1-30' => '1–30 days',
+                            '31-60' => '31–60 days',
+                            '61-90' => '61–90 days',
+                            '>90' => 'Over 90 days',
+                        ];
+                        $agingColors = [
+                            'Current' => '#0f766e',
+                            '1-30' => '#ca8a04',
+                            '31-60' => '#ea580c',
+                            '61-90' => '#dc2626',
+                            '>90' => '#9f1239',
+                        ];
+                    @endphp
+
+                    <div class="space-y-4">
+                        @foreach ($operationalChart['labels'] as $index => $label)
+                            <div>
+                                <div class="mb-2 flex items-center justify-between gap-3 text-xs">
+                                    <span class="font-medium text-slate-600">
+                                        {{ $agingLabels[$label] ?? $label }}
+                                    </span>
+                                    <span class="font-semibold tabular-nums text-aquora-900">
+                                        ₱{{ number_format($agingValues[$index], 2) }}
+                                    </span>
+                                </div>
+
+                                <div style="height: 10px; background: #e8eeec; border-radius: 6px; overflow: hidden;" aria-hidden="true">
+                                    <div @style(['height: 100%', 'width: '.(($agingValues[$index] / $agingMax) * 100).'%', 'background: '.($agingColors[$label] ?? '#64748b'), 'border-radius: 6px'])></div>
+                                </div>
+                            </div>
+                        @endforeach
+
+                        <div class="flex items-center justify-between gap-3 border-t border-slate-200 pt-3">
+                            <span class="text-sm font-semibold text-slate-700">
+                                Total Outstanding
+                            </span>
+
+                            <span class="text-lg font-bold tabular-nums text-aquora-900">
+                                ₱{{ number_format(array_sum($agingValues), 2) }}
+                            </span>
+                        </div>
+                    </div>
+                @elseif ($employee->isMeterReader())
+                    <div class="overflow-x-auto">
+                        <table class="aq-table w-full">
+                            <thead>
+                                <tr>
+                                    <th>Meter Number</th>
+                                    <th>Concessionaire</th>
+                                    <th>Reading Date</th>
+                                    <th>Consumption (<span class="normal-case">m³</span>)</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                @forelse ($recentReadings as $reading)
+                                    <tr>
+                                        <td>
+                                            <a class="font-medium text-aquora-800 no-underline"
+                                               href="{{ route('meter-readings.show', $reading) }}">
+                                                {{ $reading->meter_number }}
+                                            </a>
+                                        </td>
+
+                                        <td>
+                                            {{ $reading->concessionaire
+                                                ? trim($reading->concessionaire->first_name . ' ' . $reading->concessionaire->last_name)
+                                                : 'Unavailable' }}
+                                        </td>
+
+                                        <td class="whitespace-nowrap">
+                                            {{ $reading->reading_date?->format('M d, Y') }}
+                                        </td>
+
+                                        <td class="tabular-nums">
+                                            {{ $reading->consumption === null ? '—' : number_format((float) $reading->consumption, 3) }}
+                                        </td>
+
+                                        <td>
+                                            <x-status-badge :status="$reading->status" />
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="5" class="text-center text-slate-500">
+                                            No readings recorded this month.
+                                        </td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+
+
+                @elseif ($employee->isCollector())
+                    @php
+                        $channelValues = array_map('floatval', $operationalChart['values']);
+                        $channelTotal = array_sum($channelValues);
+
+                        $channelColors = [
+                            'Cash' => '#0d9488',
+                            'E-wallet' => '#2563eb',
+                            'Bank transfer' => '#7c3aed',
+                        ];
+                    @endphp
+
+                    <div id="operational-distribution-chart" class="space-y-4">
+                        @foreach ($operationalChart['labels'] as $index => $label)
+                            @php
+                                $percentage = $channelTotal > 0
+                                    ? ($channelValues[$index] / $channelTotal) * 100
+                                    : 0;
+
+                                $color = $channelColors[$label] ?? '#64748b';
+                            @endphp
+
+                            <div class="flex items-center gap-3">
+
+                                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
+                                     @style(['background: '.$color.'15', 'color: '.$color])>
+
+                                    <svg class="h-5 w-5"
+                                         viewBox="0 0 24 24"
+                                         fill="none"
+                                         stroke="currentColor"
+                                         stroke-width="1.7"
+                                         stroke-linecap="round"
+                                         stroke-linejoin="round"
+                                         aria-hidden="true">
+
+                                        @if ($label === 'Cash')
+                                            <rect x="2" y="5" width="20" height="14" rx="2"/>
+                                            <circle cx="12" cy="12" r="3"/>
+                                            <path d="M6 12h.01M18 12h.01"/>
+                                        @elseif ($label === 'E-wallet')
+                                            <rect x="6" y="2" width="12" height="20" rx="2"/>
+                                            <path d="M10 18h4"/>
+                                        @else
+                                            <path d="m3 9 9-6 9 6H3Z"/>
+                                            <path d="M3 21h18M6 9v9M12 9v9M18 9v9"/>
+                                        @endif
+
+                                    </svg>
+
+                                </div>
+
+                                <div class="min-w-0 flex-1">
+
+                                    <div class="mb-2 flex items-center justify-between gap-2 text-xs">
+
+                                        <span class="font-medium text-slate-600">
+                                            {{ $label === 'Bank transfer' ? 'Bank Transfer' : $label }}
+                                        </span>
+
+                                        <span class="font-semibold tabular-nums text-aquora-900">
+                                            ₱{{ number_format($channelValues[$index], 2) }}
+                                        </span>
+
+                                    </div>
+
+                                    <div style="height: 9px; background: #e8eeec; border-radius: 6px; overflow: hidden;"
+                                         aria-hidden="true">
+                                        <div @style(['height: 100%', 'width: '.$percentage.'%', 'background: '.$color, 'border-radius: 6px'])></div>
+                                    </div>
+
+                                    <p class="mt-1 text-[11px] text-slate-500">
+                                        {{ number_format($percentage, 1) }}% of collections
+                                    </p>
+
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
                 @else
                     @if (collect($operationalChart['values'])->contains(fn ($value) => (float) $value > 0))
                         <div class="relative h-48 w-full">

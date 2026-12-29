@@ -1,11 +1,15 @@
 <x-app-layout>
-    <div class="space-y-6">
+    <div class="aq-detail-page space-y-4">
 
         {{-- PAGE HEADING --}}
-        <x-page-heading
-            title="Service Connection Details"
-            description="View registered water service connection information and manage its status."
-        />
+        <x-page-heading title="Service Connection Details" description="View registered water service connection information and manage its status.">
+            <x-slot name="actions">
+                @if (auth()->user()->isAdmin())
+                    <a href="{{ route('service-connections.edit', $serviceConnection) }}" class="aq-button-primary aq-detail-action">Edit Service Connection</a>
+                @endif
+                <x-detail-back :href="route('service-connections.index')">Back to Service Connections</x-detail-back>
+            </x-slot>
+        </x-page-heading>
 
         {{-- SUCCESS MESSAGE --}}
         @if (session('success'))
@@ -14,26 +18,7 @@
             </div>
         @endif
 
-        {{-- NAVIGATION --}}
-        <div class="flex flex-wrap items-center justify-between gap-3">
 
-            <a
-                href="{{ route('service-connections.index') }}"
-                class="inline-flex items-center gap-2 text-sm font-semibold text-aquora-700 hover:text-aquora-900"
-            >
-                &larr; Back to Service Connections
-            </a>
-
-            @if (auth()->user()->isAdmin())
-                <a
-                    href="{{ route('service-connections.edit', $serviceConnection) }}"
-                    class="rounded-lg bg-aquora-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-aquora-800"
-                >
-                    Edit Service Connection
-                </a>
-            @endif
-
-        </div>
 
         {{-- VALIDATION ERRORS --}}
         @if ($errors->any())
@@ -55,7 +40,7 @@
             title="Connection Information"
             description="Registered water service connection details."
         >
-            <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div class="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
 
                 <div>
                     <p class="text-sm text-slate-500">Connection Number</p>
@@ -427,7 +412,7 @@
             description="System record creation and modification timestamps."
         >
 
-            <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <div class="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
 
                 <div>
                     <p class="text-sm text-slate-500">

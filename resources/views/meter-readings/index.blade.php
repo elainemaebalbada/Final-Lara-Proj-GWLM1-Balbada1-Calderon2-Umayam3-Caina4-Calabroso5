@@ -279,15 +279,15 @@
                                 Type
                             </th>
 
-                            <th scope="col" class="px-4 py-3 text-right whitespace-nowrap">
-                                Consumption (m&sup3;)
+                            <th scope="col" class="px-4 py-3 text-left whitespace-nowrap">
+                                Consumption (<span class="normal-case">m&sup3;</span>)
                             </th>
 
                             <th scope="col" class="px-4 py-3 whitespace-nowrap">
                                 Status
                             </th>
 
-                            <th scope="col" class="px-4 py-3 text-right whitespace-nowrap">
+                            <th scope="col" class="px-4 py-3 text-left whitespace-nowrap">
                                 Action
                             </th>
                         </tr>
@@ -338,7 +338,7 @@
                                     {{ $reading->reading_type->label() }}
                                 </td>
 
-                                <td class="px-4 py-3 text-right tabular-nums">
+                                <td class="px-4 py-3 text-left tabular-nums">
 
                                     @if ($reading->consumption !== null)
                                         {{ number_format((float) $reading->consumption, 3) }}
@@ -363,7 +363,7 @@
 
                                 </td>
 
-                                <td class="px-4 py-3 text-right whitespace-nowrap">
+                                <td class="px-4 py-3 text-left whitespace-nowrap">
 
                                     <a
                                         href="{{ route('meter-readings.show', $reading) }}"

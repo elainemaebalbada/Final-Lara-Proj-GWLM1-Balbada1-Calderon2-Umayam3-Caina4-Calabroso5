@@ -185,9 +185,9 @@
 
                     <div class="mb-3 grid grid-cols-12 gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
                         <div class="col-span-2">Tier</div>
-                        <div class="col-span-3">Lower (m³)</div>
-                        <div class="col-span-3">Upper (m³)</div>
-                        <div class="col-span-3">Rate (PHP/m³)</div>
+                        <div class="col-span-3">Lower (<span class="normal-case">m³</span>)</div>
+                        <div class="col-span-3">Upper (<span class="normal-case">m³</span>)</div>
+                        <div class="col-span-3">Rate (PHP/<span class="normal-case">m³</span>)</div>
                         <div class="col-span-1"></div>
                     </div>
 
