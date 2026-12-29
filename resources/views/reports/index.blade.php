@@ -18,6 +18,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="text-sm text-slate-600">All amounts in PHP. Dates use Asia/Manila.</span>
             <div class="flex flex-wrap gap-2">
+                @unless ($collectorOnly)<a class="aq-button-secondary" href="{{ route('operational-reports.index') }}">Operational reports</a>@endunless
                 <a class="aq-button-secondary" href="{{ route('reports.export', $query) }}">Export CSV</a>
                 <a class="aq-button-secondary" href="{{ route('reports.print', $query) }}" target="_blank" rel="noopener">Print report</a>
             </div>

@@ -88,6 +88,9 @@ Route::middleware([
         \App\Http\Controllers\ReportController::class,
         'index',
     ])->name('reports.index');
+    Route::get('/operational-reports', [\App\Http\Controllers\OperationalReportController::class, 'index'])->name('operational-reports.index');
+    Route::get('/operational-reports/export', [\App\Http\Controllers\OperationalReportController::class, 'export'])->name('operational-reports.export');
+    Route::get('/operational-reports/print', [\App\Http\Controllers\OperationalReportController::class, 'printable'])->name('operational-reports.print');
     Route::get('/reports/export', [\App\Http\Controllers\ReportController::class, 'export'])->name('reports.export');
     Route::get('/reports/print', [\App\Http\Controllers\ReportController::class, 'printable'])->name('reports.print');
 
