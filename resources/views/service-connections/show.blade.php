@@ -369,6 +369,13 @@
                                 </p>
                             @endif
 
+                            @if ($history->baselineReading)
+                                <p class="text-sm text-slate-500">
+                                    Reconnection baseline #{{ $history->baselineReading->id }}:
+                                    {{ $history->baselineReading->current_reading }} m³ (not billable)
+                                </p>
+                            @endif
+
                             @if ($history->finalReading)
                                 <p class="text-sm text-slate-500">
                                     Final observation #{{ $history->finalReading->id }}:

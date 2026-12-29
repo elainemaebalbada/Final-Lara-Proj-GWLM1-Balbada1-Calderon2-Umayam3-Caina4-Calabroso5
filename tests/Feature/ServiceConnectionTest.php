@@ -1297,4 +1297,43 @@ class ServiceConnectionTest extends TestCase
         $this->assertDatabaseCount('meter_readings', 0);
     }
 
+    public function test_repeated_disconnections_have_distinct_linked_reconnection_baselines(): void
+    {
+        $admin = $this->createAdmin();
+        $connection = $this->createConnection($admin);
+        $meter = $this->createConcessionaire($admin, $connection);
+        $service = app(\App\Services\MeterReadingService::class);
+
+        $this->changeStatus($admin, $connection, 'DISCONNECTED', finalReading: '5.000')->assertSessionHasNoErrors();
+        $firstFinal = ConnectionStatusHistory::query()->where('new_status', 'DISCONNECTED')->sole()->finalReading;
+        $this->travel(1)->days();
+        $first = $service->reconnect([
+            'meter_number' => $meter->meter_number,
+            'reading_date' => now('Asia/Manila')->toDateString(),
+            'current_reading' => '5.000',
+        ], $admin, 'First authorized reconnection.');
+        $this->assertSame($firstFinal->id, $first->previous_reading_id);
+
+        $this->travel(1)->days();
+        $this->changeStatus($admin, $connection, 'DISCONNECTED', finalReading: '7.000')->assertSessionHasNoErrors();
+        $secondFinal = ConnectionStatusHistory::query()->where('new_status', 'DISCONNECTED')->orderByDesc('id')->firstOrFail()->finalReading;
+        $this->assertSame($first->id, $secondFinal->previous_reading_id);
+        $this->travel(1)->days();
+        $second = $service->reconnect([
+            'meter_number' => $meter->meter_number,
+            'reading_date' => now('Asia/Manila')->toDateString(),
+            'current_reading' => '7.000',
+        ], $admin, 'Second authorized reconnection.');
+
+        $this->assertSame($secondFinal->id, $second->previous_reading_id);
+        $this->assertNotEquals($first->id, $second->id);
+        $this->assertNull($second->consumption);
+        $this->assertNull($second->billing_period);
+        $this->assertSame(ConnectionStatus::ACTIVE, $connection->fresh()->status);
+        $this->assertSame(MeterStatus::ACTIVE, $meter->fresh()->status);
+        $this->assertDatabaseHas('connection_status_histories', ['new_status' => 'ACTIVE', 'baseline_reading_id' => $first->id]);
+        $this->assertDatabaseHas('connection_status_histories', ['new_status' => 'ACTIVE', 'baseline_reading_id' => $second->id]);
+        $this->travelBack();
+    }
+
 }

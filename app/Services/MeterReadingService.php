@@ -588,46 +588,12 @@ class MeterReadingService
                 ]);
             }
 
-            // Find the latest valid disconnection final reading.
-            $finalReading = MeterReading::query()
-                ->where('meter_number', $meterNumber)
-                ->where(
-                    'reading_type',
-                    ReadingType::DISCONNECTION_FINAL->value
-                )
-                ->whereIn('status', [
-                    ReadingStatus::SUBMITTED->value,
-                    ReadingStatus::BILLED->value,
-                ])
-                ->where('is_abnormal', false)
-                ->orderByDesc('reading_date')
-                ->orderByDesc('id')
-                ->lockForUpdate()
-                ->first();
-
-            if (! $finalReading) {
+            // Only the latest disconnected lifecycle can authorize a baseline.
+            $finalReading = $this->currentDisconnectionFinal($meter, $connection);
+            $latest = $this->latestEffectiveObservation($meter);
+            if (! $latest || (int) $latest->id !== (int) $finalReading->id) {
                 throw ValidationException::withMessages([
-                    'reading_type' => 'A valid disconnection final reading is required before reconnection.',
-                ]);
-            }
-
-            // Prevent duplicate effective reconnection baselines.
-            $existingReconnection = MeterReading::query()
-                ->where('meter_number', $meterNumber)
-                ->where(
-                    'reading_type',
-                    ReadingType::RECONNECTION->value
-                )
-                ->whereIn('status', [
-                    ReadingStatus::SUBMITTED->value,
-                    ReadingStatus::BILLED->value,
-                    ReadingStatus::FLAGGED->value,
-                ])
-                ->exists();
-
-            if ($existingReconnection) {
-                throw ValidationException::withMessages([
-                    'reading_type' => 'An effective reconnection baseline already exists.',
+                    'reading_type' => 'Resolve the existing observation or pending reconnection for this disconnection first.',
                 ]);
             }
 
@@ -765,33 +731,26 @@ class MeterReadingService
                 ]);
             }
 
-            // Verify that this baseline references a valid final reading.
-            $finalReading = MeterReading::query()
-                ->whereKey($reading->previous_reading_id)
-                ->where('meter_number', $reading->meter_number)
-                ->where(
-                    'reading_type',
-                    ReadingType::DISCONNECTION_FINAL->value
-                )
-                ->whereIn('status', [
-                    ReadingStatus::SUBMITTED->value,
-                    ReadingStatus::BILLED->value,
-                ])
-                ->where('is_abnormal', false)
-                ->first();
-
-            if (! $finalReading) {
-                throw ValidationException::withMessages([
-                    'previous_reading_id' => 'The original disconnection final reading is no longer valid.',
-                ]);
-            }
-
             if (
                 $meter->status !== MeterStatus::DISCONNECTED
                 || $connection->status !== ConnectionStatus::DISCONNECTED
             ) {
                 throw ValidationException::withMessages([
                     'status' => 'The meter and service connection must remain disconnected until reconnection is completed.',
+                ]);
+            }
+
+            $finalReading = $this->currentDisconnectionFinal($meter, $connection);
+            $latest = $this->latestEffectiveObservation($meter);
+            if (! $latest || (int) $latest->id !== (int) $reading->id
+                || (int) $reading->previous_reading_id !== (int) $finalReading->id
+                || $reading->reading_date->format('Y-m-d') <= $finalReading->reading_date->format('Y-m-d')
+                || $reading->reading_date->format('Y-m-d') > now('Asia/Manila')->toDateString()
+                || $reading->billing_period !== null || $reading->consumption !== null
+                || $this->toMilli($reading->previous_reading, 'previous_reading') !== $this->toMilli($finalReading->current_reading, 'previous_reading')
+                || $this->toMilli($reading->current_reading, 'current_reading') < $this->toMilli($finalReading->current_reading, 'previous_reading')) {
+                throw ValidationException::withMessages([
+                    'status' => 'The verified baseline must be the latest observation linked to the current disconnection.',
                 ]);
             }
 
@@ -806,6 +765,44 @@ class MeterReadingService
 
             return $reading->fresh();
         }, 3);
+    }
+
+    /**
+     * Resolve actual final evidence from the current status transition.
+     * The connection and meter locks must already be held.
+     */
+    private function currentDisconnectionFinal(Concessionaire $meter, ServiceConnection $connection): MeterReading
+    {
+        $history = ConnectionStatusHistory::query()
+            ->where('service_connection_id', $connection->id)
+            ->orderByDesc('effective_at')->orderByDesc('id')
+            ->lockForUpdate()->first();
+
+        $final = $history?->final_reading_id
+            ? MeterReading::query()->whereKey($history->final_reading_id)->lockForUpdate()->first()
+            : null;
+
+        if (! $history || $history->new_status !== ConnectionStatus::DISCONNECTED->value
+            || $history->meter_number !== $meter->meter_number
+            || ! $final || $final->meter_number !== $meter->meter_number
+            || $final->reading_type !== ReadingType::DISCONNECTION_FINAL
+            || ! in_array($final->status, [ReadingStatus::SUBMITTED, ReadingStatus::BILLED], true)
+            || $final->is_abnormal) {
+            throw ValidationException::withMessages([
+                'reading_type' => 'The current disconnection must have linked, valid final reading evidence. Review legacy records; do not estimate.',
+            ]);
+        }
+
+        return $final;
+    }
+
+    private function latestEffectiveObservation(Concessionaire $meter): ?MeterReading
+    {
+        return MeterReading::query()
+            ->where('meter_number', $meter->meter_number)
+            ->where('status', '!=', ReadingStatus::VOIDED->value)
+            ->orderByDesc('reading_date')->orderByDesc('id')
+            ->lockForUpdate()->first();
     }
 
     /**
@@ -850,6 +847,7 @@ class MeterReadingService
         ConnectionStatusHistory::create([
             'service_connection_id' => $connection->id,
             'meter_number' => $meter->meter_number,
+            'baseline_reading_id' => $reading->id,
             'previous_status' => ConnectionStatus::DISCONNECTED->value,
             'new_status' => ConnectionStatus::ACTIVE->value,
             'effective_at' => now(),
@@ -871,6 +869,7 @@ class MeterReadingService
                 'service_connection_status' => ConnectionStatus::ACTIVE->value,
                 'meter_status' => MeterStatus::ACTIVE->value,
                 'reconnection_reading_id' => $reading->id,
+                'disconnection_final_reading_id' => $reading->previous_reading_id,
             ],
             $reason,
             $ipAddress

@@ -208,6 +208,7 @@ class ServiceConnectionController extends Controller
             'concessionaires.classification',
             'statusHistories.authorizedBy',
             'statusHistories.finalReading',
+            'statusHistories.baselineReading',
         ]);
 
         return view(
