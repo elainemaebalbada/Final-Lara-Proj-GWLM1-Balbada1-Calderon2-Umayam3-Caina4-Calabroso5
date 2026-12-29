@@ -38,6 +38,10 @@ Route::middleware([
         \App\Http\Controllers\BillingController::class,
         'index',
     ])->name('bills.index');
+    Route::post('/bills/issue', [\App\Http\Controllers\BillingController::class, 'issue'])->name('bills.issue');
+    Route::get('/bills/{bill}', [\App\Http\Controllers\BillingController::class, 'show'])->whereNumber('bill')->name('bills.show');
+    Route::post('/bills/{bill}/corrections', [\App\Http\Controllers\BillingController::class, 'requestCorrection'])->whereNumber('bill')->name('bills.corrections.store');
+
 
 
 
